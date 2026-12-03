@@ -494,6 +494,33 @@
       (e && e.status === 'gagal' ? 'Coba posting lagi ke TikTok' : 'Posting ke TikTok') + '</button>';
   }
 
+  function avatarHtml(c) {
+    var name = String((c && (c.nickname || c.username)) || '?');
+    var initials = name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
+    return '<div class="avatar">' +
+      (c && c.avatar_url && /^https:\/\//.test(c.avatar_url) ? '<img src="' + esc(c.avatar_url) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
+      '<span>' + esc(initials) + '</span></div>';
+  }
+
+  var COMPOSIO_TIKTOK_URL = 'https://dashboard.composio.dev/~/org/connect/apps/tiktok';
+  function ttAccountCardHtml() {
+    var c = state.tt.creator;
+    var on = !!(c && c.username);
+    var h = '<div class="card" id="ttAccountCard"><div class="head-row"><strong>' + ICON_TT + 'Akun TikTok</strong>' +
+      '<span class="pill ' + (on ? 'pill-ok' : 'pill-muted') + '">' + (on ? '● Terhubung' : 'Belum terhubung') + '</span></div>';
+    if (on) {
+      h += '<div class="tt-account" style="margin-top:12px">' + avatarHtml(c) + '<div class="tt-account-text">' +
+        '<strong>' + esc(c.nickname || c.username) + '</strong><span class="muted">@' + esc(c.username) + '</span>' +
+        (c.diperbarui ? '<span class="muted small">Diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div></div>';
+    } else {
+      h += '<p class="muted small">' + esc(state.tt.creatorError || (state.src ? 'Data akun TikTok belum tersedia.' : 'Simpan token GitHub dulu untuk melihat akun yang terhubung.')) + '</p>';
+    }
+    h += '<p class="muted small" style="margin:12px 0 0">Login dengan TikTok dikelola lewat Composio; izin: info profil dasar, unggah &amp; posting video.</p>' +
+      '<div class="stack"><a class="btn btn-tiktok btn-block" id="ttConnect" href="' + COMPOSIO_TIKTOK_URL + '" target="_blank" rel="noopener">' + ICON_TT + 'Hubungkan / ganti akun TikTok</a></div>' +
+      '<p class="muted small" style="margin:8px 0 0">Di halaman itu tekan <b>Connect New</b>, lalu setujui izin TikTok. Data akun di sini diperbarui pada jadwal posting berikutnya.</p></div>';
+    return h;
+  }
+
   function ttSwitch(name, label, disabled, note) {
     return '<label class="switch-row' + (disabled ? ' is-disabled' : '') + '"><span class="switch-text">' + esc(label) +
       (note ? '<span class="muted small">' + esc(note) + '</span>' : '') + '</span>' +
@@ -511,13 +538,10 @@
       '<div class="sheet-head"><h2 id="ttTitle">' + ICON_TT + 'Posting ke TikTok</h2><button class="icon-btn" type="button" data-act="tt-close" aria-label="Tutup">✕</button></div>' +
       '<div class="sheet-body">';
     if (c) {
-      var name = String(c.nickname || c.username || '?');
-      var initials = name.replace(/[^A-Za-z0-9 ]/g, '').split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || '?';
-      h += '<div class="tt-account"><div class="avatar">' +
-        (c.avatar_url && /^https:\/\//.test(c.avatar_url) ? '<img src="' + esc(c.avatar_url) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') +
-        '<span>' + esc(initials) + '</span></div><div class="tt-account-text"><span class="muted small">Akan diposting ke akun TikTok:</span>' +
+      h += '<button type="button" class="tt-account tt-account-link" data-act="tt-account" aria-label="Lihat kartu Akun TikTok">' + avatarHtml(c) +
+        '<div class="tt-account-text"><span class="muted small">Akan diposting ke akun TikTok:</span>' +
         '<strong>' + esc(c.nickname || c.username) + '</strong><span class="muted">@' + esc(c.username || '') + '</span>' +
-        (c.diperbarui ? '<span class="muted small">Data akun diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div></div>';
+        (c.diperbarui ? '<span class="muted small">Data akun diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div><span class="chev" aria-hidden="true">›</span></button>';
     } else {
       h += '<div class="error-box"><h3>Akun TikTok belum diketahui</h3><div>' + esc(state.tt.creatorError || 'Data akun TikTok belum dimuat.') + '</div></div>';
     }
@@ -1064,6 +1088,7 @@
       '<div class="head"><h1>Pengaturan</h1>' + ((has || DEMO) ? '<button class="icon-btn" type="button" data-act="close-settings" aria-label="Tutup">✕</button>' : '') + '</div>' +
       '<p class="muted">Studio membaca dan menulis data langsung ke repo privat <code>' + CFG.owner + '/' + CFG.repo + '</code> memakai token GitHub milikmu. Token hanya disimpan di HP ini.</p>' +
       (DEMO ? '<div class="card"><strong>Mode demo aktif</strong><p class="muted small">Data contoh, perubahan tidak disimpan ke mana pun.</p><a class="btn btn-ghost btn-block" href="./">Keluar dari demo</a></div>' : '') +
+      ttAccountCardHtml() +
       '<form class="card" id="tokenForm" autocomplete="off">' +
       '<label for="tokenInput"><strong>Token GitHub</strong></label>' +
       '<div class="field-row"><input id="tokenInput" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (has ? 'Token tersimpan — tempel untuk mengganti' : 'github_pat_…') + '">' +
@@ -1158,6 +1183,11 @@
         openTikTok(no);
         break;
       case 'tt-close': closeTikTok(); break;
+      case 'tt-account':
+        closeTikTok();
+        showSettings();
+        (function () { var card = $('#ttAccountCard'); if (card) { card.scrollIntoView({ block: 'start' }); card.classList.add('flash'); } })();
+        break;
       case 'tt-cancel':
         if (t.getAttribute('data-confirm') === '1') { ttCancel(no); break; }
         t.setAttribute('data-confirm', '1');

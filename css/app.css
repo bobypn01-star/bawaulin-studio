@@ -334,3 +334,10 @@ ul.bul li { margin: 4px 0; overflow-wrap: anywhere; }
 .check-row input { accent-color: var(--orange); width: 18px; height: 18px; margin: 2px 0 0; flex: none; }
 .check-row > span { display: flex; flex-direction: column; gap: 2px; font-size: 14.5px; }
 .bc-label { padding: 9px 12px; border-radius: 10px; background: rgba(249,115,22,.14); color: #fdba74; font-weight: 700; font-size: 13.5px; }
+.tt-account-link { width: 100%; border: 1px solid transparent; text-align: left; color: inherit; font: inherit; cursor: pointer; }
+.tt-account-link:active { border-color: var(--orange); }
+.tt-account-link .chev { margin-left: auto; font-size: 26px; color: var(--muted); padding-left: 6px; }
+.head-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.head-row strong { display: inline-flex; align-items: center; gap: 8px; }
+#ttAccountCard.flash { animation: flash 1.2s ease; }
+@keyframes flash { 0%, 40% { border-color: var(--orange); box-shadow: 0 0 0 3px rgba(249,115,22,.3); } }

@@ -108,6 +108,21 @@ async function demoTests(browser) {
   assert.strictEqual(await page.locator('#ttForm input[name="stitch"]').isDisabled(), true, 'stitch nonaktif dari akun');
   await page.waitForTimeout(500); // tunggu animasi lembar bawah
   await page.screenshot({ path: path.join(SHOTS, 'tiktok-panel.png') });
+  // baris akun -> kartu Akun TikTok di Pengaturan
+  await page.click('[data-act="tt-account"]');
+  await page.waitForSelector('#settings:not([hidden]) #ttAccountCard');
+  assert.strictEqual(await page.locator('#sheet').isHidden(), true);
+  const acc = await page.locator('#ttAccountCard').textContent();
+  assert.ok(/Terhubung/.test(acc) && /bawaulin \(demo\)/.test(acc) && /@bawaulin\.cash/.test(acc) && /Diperbarui Hari ini 06\.05 WIB/.test(acc), acc);
+  assert.ok(/Login dengan TikTok dikelola lewat Composio; izin: info profil dasar, unggah & posting video\./.test(acc));
+  assert.strictEqual(await page.getAttribute('#ttConnect', 'href'), 'https://dashboard.composio.dev/~/org/connect/apps/tiktok');
+  assert.strictEqual(await page.getAttribute('#ttConnect', 'target'), '_blank');
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: path.join(SHOTS, 'akun-tiktok.png') });
+  await page.click('[data-act="close-settings"]');
+  await page.click('.card[data-no="15"] [data-act="tt-open"]');
+  await page.waitForSelector('#ttForm');
+  await page.waitForFunction(() => !document.querySelector('#ttCaption').disabled);
   // pilih "Hanya saya", lalu konten komersial
   await page.click('.radio-row:has(input[value="SELF_ONLY"])');
   assert.strictEqual(await sub.isDisabled(), false);
@@ -219,6 +234,7 @@ async function tokenTests(browser) {
   // tanpa token: layar pengaturan
   await page.goto(BASE);
   await page.waitForSelector('#settings:not([hidden]) #tokenForm');
+  assert.ok(/Belum terhubung/.test(await page.locator('#ttAccountCard').textContent()));
   await page.screenshot({ path: path.join(SHOTS, 'pengaturan.png'), fullPage: false });
 
   // mock GitHub API
