@@ -18,7 +18,8 @@
   var TAB_KEY = 'studio-bawaulin-tab';
   var params = new URLSearchParams(location.search);
   var DEMO = params.get('demo') === '1';
-  var TABS = ['menunggu', 'terjadwal', 'revisi', 'produksi'];
+  var TABS = ['review', 'jadwal', 'revisi', 'akun'];
+  var LEGACY_TABS = { menunggu: 'review', produksi: 'review', terjadwal: 'jadwal' };
 
   /* ===== Penyimpanan aman ===== */
   var store = {
@@ -159,7 +160,7 @@
   /* ===== Status aplikasi ===== */
   var state = {
     src: null,
-    tab: 'menunggu',
+    tab: 'review',
     loading: false,
     error: null,
     posting: null, postingText: '', postingSha: '',
@@ -183,16 +184,17 @@
   var toastTimer;
   function toast(msg, kind) {
     var el = $('#toast');
-    el.textContent = msg;
+    el.innerHTML = icon(kind === 'err' ? 'alert' : kind === 'ok' ? 'checkCircle' : 'info', 'toast-ico') + '<span>' + esc(msg) + '</span>';
     el.className = 'toast' + (kind ? ' ' + kind : '');
     el.hidden = false;
+    el.onclick = function () { el.hidden = true; };
     clearTimeout(toastTimer);
     toastTimer = setTimeout(function () { el.hidden = true; }, kind === 'err' ? 6000 : 3500);
   }
 
   /* ===== Muat data ===== */
   function load(opts) {
-    if (!state.src) { showSettings(); return Promise.resolve(); }
+    if (!state.src) { render(); return Promise.resolve(); }
     if (state.loading) return Promise.resolve();
     state.loading = true;
     state.error = null;
@@ -228,7 +230,7 @@
       state.loadedAt = now();
     }, function (e) {
       state.error = e;
-      if (e && e.status === 401) toast('Token ditolak GitHub. Tempel token baru di Pengaturan.', 'err');
+      if (e && e.status === 401) toast('Token ditolak GitHub. Tempel token baru di tab Akun.', 'err');
     }).then(function () {
       state.loading = false;
       $('#btnRefresh').classList.remove('spin');
@@ -278,15 +280,15 @@
     if (kind === 'acc') {
       msg = 'Studio: acc #' + no;
       fn = function (t) { return MD.setAcc(t, no, 'ok'); };
-      okText = '✅ #' + no + ' disetujui — akan diposting otomatis';
+      okText = '#' + no + ' disetujui — akan diposting otomatis';
     } else if (kind === 'revisi') {
       msg = 'Studio: revisi #' + no;
       fn = function (t) { return MD.setAcc(t, no, 'rev', note); };
-      okText = '✏️ Revisi #' + no + ' terkirim ke sesi produksi berikutnya';
+      okText = 'Revisi #' + no + ' terkirim ke sesi produksi berikutnya';
     } else {
       msg = 'Studio: batal acc #' + no;
       fn = function (t) { return MD.setAcc(t, no, 'wait'); };
-      okText = '↩️ Acc #' + no + ' dibatalkan, kembali ke Menunggu acc';
+      okText = 'Acc #' + no + ' dibatalkan, kembali ke Review';
     }
     return mutatePosting(no, fn, msg).then(function () {
       if (kind === 'acc') state.recentAcc[no] = true;
@@ -336,7 +338,7 @@
         el.setAttribute('data-state', 'done');
       }, function () {
         var ph = el.querySelector('.ph');
-        if (ph) ph.textContent = 'Poster belum ada';
+        if (ph) { ph.className = 'ph'; ph.textContent = 'Poster belum ada'; }
         el.setAttribute('data-state', 'err');
       });
     });
@@ -364,7 +366,7 @@
     if (btn) btn.remove();
     var ld = document.createElement('div');
     ld.className = 'loading';
-    ld.innerHTML = '<span>Memuat video…</span>';
+    ld.innerHTML = '<span><i class="spinner" aria-hidden="true"></i>Memuat video…</span>';
     media.appendChild(ld);
     var srtPath = media.getAttribute('data-srt');
     var pVid = blobUrl(vpath);
@@ -405,7 +407,7 @@
     var path = det.getAttribute('data-caption');
     if (!path) { box.textContent = 'Caption belum tersedia.'; return; }
     state.src.getText(path, { ref: CFG.mainRef }).then(function (r) {
-      box.textContent = r.text.trim() || '(caption kosong)';
+      box.textContent = MD.captionSection(r.text, /instagram|reels|tiktok/i) || '(caption kosong)';
       var act = det.querySelector('.caption-actions');
       if (act) act.hidden = false;
     }, function (e) {
@@ -416,7 +418,7 @@
 
   function openModal(row) {
     var body = $('#modalBody');
-    body.innerHTML = mediaHtml(row, false) + '<h3>#' + row.no + ' · ' + esc(row.judul) + '</h3>';
+    body.innerHTML = mediaHtml(row, false) + '<h3 class="modal-title">#' + row.no + ' · ' + esc(row.judul) + '</h3>';
     $('#modal').hidden = false;
     var media = body.querySelector('.media');
     observePosters(body);
@@ -430,6 +432,49 @@
     m.hidden = true;
   }
 
+  /* ===== Ikon SVG (gaya Lucide, stroke 2) ===== */
+  var ICONS = {
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+    clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+    pencil: '<path d="M21.17 6.81a1 1 0 0 0-3.98-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+    calendar: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+    user: '<circle cx="12" cy="8" r="5"/><path d="M20 21a8 8 0 0 0-16 0"/>',
+    refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+    inbox: '<path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>',
+    eye: '<path d="M2.06 12.35a1 1 0 0 1 0-.7 10.75 10.75 0 0 1 19.88 0 1 1 0 0 1 0 .7 10.75 10.75 0 0 1-19.88 0"/><circle cx="12" cy="12" r="3"/>',
+    users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+    timer: '<path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/>',
+    external: '<path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>',
+    copy: '<rect width="14" height="14" x="8" y="8" rx="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+    chevronRight: '<path d="m9 18 6-6-6-6"/>',
+    chevronDown: '<path d="m6 9 6 6 6-6"/>',
+    alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/>',
+    info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/>',
+    logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+    key: '<circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6M15.5 7.5l3 3L22 7l-3-3"/>',
+    checkCircle: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+    xCircle: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+    instagram: '<rect width="20" height="20" x="2" y="2" rx="5"/><path d="M16 11.37A4 4 0 1 1 12.63 8 4 4 0 0 1 16 11.37z"/><path d="M17.5 6.5h.01"/>',
+    undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+    send: '<path d="M14.54 21.69a.5.5 0 0 0 .94-.03l6.5-19a.5.5 0 0 0-.64-.63l-19 6.5a.5.5 0 0 0-.02.93l7.93 3.18a2 2 0 0 1 1.11 1.11z"/><path d="m21.85 2.15-10.94 10.94"/>',
+    clapper: '<path d="M20.2 6 3 11l-.9-2.4c-.3-1.1.3-2.2 1.3-2.5l13.5-4c1.1-.3 2.2.3 2.5 1.3Z"/><path d="m6.2 5.3 3.1 3.9M12.4 3.4l3.1 4M3 11h18v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/>',
+    list: '<path d="M10 12h11M10 18h11M10 6h11M4 10h2M4 6h1v4M6 18H4c0-1 2-2 2-3s-1-1.5-2-1"/>',
+    film: '<rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/>',
+    flask: '<path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55a1 1 0 0 0 .9 1.45h12.76a1 1 0 0 0 .9-1.45l-5.07-10.12a2 2 0 0 1-.21-.9V2M8.5 2h7M7 16h10"/>',
+    play: '<path d="M7 4.5v15l13-7.5z" fill="currentColor" stroke="none"/>',
+    tiktok: '<path fill="currentColor" stroke="none" d="M16.6 2h-3.4v13.3a2.9 2.9 0 1 1-2.1-2.8V9a6.3 6.3 0 1 0 5.5 6.3V8.6a8 8 0 0 0 4.6 1.5V6.7a4.6 4.6 0 0 1-4.6-4.7Z"/>'
+  };
+  function icon(name, cls) {
+    return '<svg class="ico' + (cls ? ' ' + cls : '') + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">' + (ICONS[name] || '') + '</svg>';
+  }
+  function badge(kind, text, ic) {
+    var map = { wait: ['b-wait', 'clock'], ok: ['b-ok', 'checkCircle'], rev: ['b-rev', 'xCircle'], tt: ['b-tt', 'tiktok'], muted: ['b-muted', null], orange: ['b-orange', null] };
+    var m = map[kind] || map.muted;
+    var ico = ic === false ? '' : (ic || m[1]);
+    return '<span class="badge ' + m[0] + '">' + (ico ? icon(ico) : '') + esc(text) + '</span>';
+  }
+
   /* ===== TikTok ===== */
   var PRIVACY_LABEL = {
     PUBLIC_TO_EVERYONE: 'Semua orang',
@@ -440,7 +485,7 @@
   var TT_MAX_CAPTION = 2200;
   var MUSIC_URL = 'https://www.tiktok.com/legal/page/global/music-usage-confirmation/en';
   var BC_URL = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
-  var ICON_TT = '<svg class="tt-ico" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.6 2h-3.4v13.3a2.9 2.9 0 1 1-2.1-2.8V9a6.3 6.3 0 1 0 5.5 6.3V8.6a8 8 0 0 0 4.6 1.5V6.7a4.6 4.6 0 0 1-4.6-4.7Z"/></svg>';
+  var COMPOSIO_TIKTOK_URL = 'https://dashboard.composio.dev/~/org/connect/apps/tiktok';
 
   function parseAntrean(text) {
     var v = JSON.parse(String(text || '').trim() || '[]');
@@ -475,23 +520,32 @@
     var e = ttLatest(state.tt.list, row.no);
     var busy = state.busy['tt' + row.no];
     if (e && e.status === 'diminta') {
-      return '<div class="tt-status tt-diminta">' + ICON_TT + '<div class="tt-text"><b>TikTok: Diminta</b> — jadwal berikutnya ' + esc(nextSlotLabel()) +
+      return '<div class="tt-status tt-diminta">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Diminta</b> — jadwal berikutnya ' + esc(nextSlotLabel()) +
         '<div class="muted small">' + esc(privacyLabel(e.privacy_level)) + ' · diminta ' + esc(isoLabel(e.diminta)) + '</div>' +
         '<button class="btn btn-ghost btn-sm tt-cancel" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan') + '</button></div></div>';
     }
     if (e && e.status === 'tayang') {
-      return '<div class="tt-status tt-tayang">' + ICON_TT + '<div class="tt-text"><b>TikTok: Tayang ✓</b>' +
+      return '<div class="tt-status tt-tayang">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Tayang ✓</b>' +
         '<div class="muted small">' + esc(isoLabel(e.selesai)) + (e.publish_id ? ' · ' + esc(e.publish_id) : '') + '</div></div></div>';
     }
     var head = '';
     if (e && e.status === 'gagal') {
-      head = '<div class="tt-status tt-gagal">' + ICON_TT + '<div class="tt-text"><b>TikTok: Gagal</b>' +
+      head = '<div class="tt-status tt-gagal">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Gagal</b>' +
         (e.pesan ? '<div class="small">' + esc(e.pesan) + '</div>' : '') + '</div></div>';
     } else if (e && e.status === 'dibatalkan') {
       head = '<div class="muted small tt-note">TikTok: permintaan sebelumnya dibatalkan.</div>';
     }
-    return head + '<button class="btn btn-tiktok btn-block" type="button" data-act="tt-open"' + (busy ? ' disabled' : '') + '>' + ICON_TT +
+    return head + '<button class="btn btn-tiktok btn-block" type="button" data-act="tt-open"' + (busy ? ' disabled' : '') + '>' + icon('tiktok') +
       (e && e.status === 'gagal' ? 'Coba posting lagi ke TikTok' : 'Posting ke TikTok') + '</button>';
+  }
+
+  function ttChip(no) {
+    var e = state.tt.loaded ? ttLatest(state.tt.list, no) : null;
+    if (!e) return '';
+    if (e.status === 'tayang') return badge('ok', 'TikTok tayang', 'tiktok');
+    if (e.status === 'diminta') return badge('wait', 'TikTok diminta', 'tiktok');
+    if (e.status === 'gagal') return badge('rev', 'TikTok gagal', 'tiktok');
+    return '';
   }
 
   function avatarHtml(c) {
@@ -502,22 +556,21 @@
       '<span>' + esc(initials) + '</span></div>';
   }
 
-  var COMPOSIO_TIKTOK_URL = 'https://dashboard.composio.dev/~/org/connect/apps/tiktok';
   function ttAccountCardHtml() {
     var c = state.tt.creator;
     var on = !!(c && c.username);
-    var h = '<div class="card" id="ttAccountCard"><div class="head-row"><strong>' + ICON_TT + 'Akun TikTok</strong>' +
-      '<span class="pill ' + (on ? 'pill-ok' : 'pill-muted') + '">' + (on ? '● Terhubung' : 'Belum terhubung') + '</span></div>';
+    var h = '<section class="card pad" id="ttAccountCard" aria-labelledby="ttAccH"><div class="card-head"><h2 id="ttAccH">' + icon('tiktok') + 'Akun TikTok</h2>' +
+      (on ? badge('ok', 'Terhubung') : badge('muted', 'Belum terhubung', false)) + '</div>';
     if (on) {
-      h += '<div class="tt-account" style="margin-top:12px">' + avatarHtml(c) + '<div class="tt-account-text">' +
+      h += '<div class="tt-account">' + avatarHtml(c) + '<div class="tt-account-text">' +
         '<strong>' + esc(c.nickname || c.username) + '</strong><span class="muted">@' + esc(c.username) + '</span>' +
         (c.diperbarui ? '<span class="muted small">Diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div></div>';
     } else {
       h += '<p class="muted small">' + esc(state.tt.creatorError || (state.src ? 'Data akun TikTok belum tersedia.' : 'Simpan token GitHub dulu untuk melihat akun yang terhubung.')) + '</p>';
     }
-    h += '<p class="muted small" style="margin:12px 0 0">Login dengan TikTok dikelola lewat Composio; izin: info profil dasar, unggah &amp; posting video.</p>' +
-      '<div class="stack"><a class="btn btn-tiktok btn-block" id="ttConnect" href="' + COMPOSIO_TIKTOK_URL + '" target="_blank" rel="noopener">' + ICON_TT + 'Hubungkan / ganti akun TikTok</a></div>' +
-      '<p class="muted small" style="margin:8px 0 0">Di halaman itu tekan <b>Connect New</b>, lalu setujui izin TikTok. Data akun di sini diperbarui pada jadwal posting berikutnya.</p></div>';
+    h += '<p class="muted small">Login dengan TikTok dikelola lewat Composio; izin: info profil dasar, unggah &amp; posting video.</p>' +
+      '<a class="btn btn-tiktok btn-block" id="ttConnect" href="' + COMPOSIO_TIKTOK_URL + '" target="_blank" rel="noopener">' + icon('tiktok') + 'Hubungkan / ganti akun TikTok' + icon('external', 'ico-sm') + '</a>' +
+      '<p class="muted small help">Di halaman itu tekan <b>Connect New</b>, lalu setujui izin TikTok. Data akun di sini diperbarui pada jadwal posting berikutnya.</p></section>';
     return h;
   }
 
@@ -535,21 +588,22 @@
     var h = '<div class="sheet-backdrop" data-act="tt-close"></div>' +
       '<form class="sheet" id="ttForm" data-no="' + row.no + '" role="dialog" aria-modal="true" aria-labelledby="ttTitle" novalidate>' +
       '<div class="sheet-handle" aria-hidden="true"></div>' +
-      '<div class="sheet-head"><h2 id="ttTitle">' + ICON_TT + 'Posting ke TikTok</h2><button class="icon-btn" type="button" data-act="tt-close" aria-label="Tutup">✕</button></div>' +
+      '<div class="sheet-head"><h2 id="ttTitle">' + icon('tiktok') + 'Posting ke TikTok</h2><button class="icon-btn" type="button" data-act="tt-close" aria-label="Tutup">' + icon('x') + '</button></div>' +
       '<div class="sheet-body">';
     if (c) {
       h += '<button type="button" class="tt-account tt-account-link" data-act="tt-account" aria-label="Lihat kartu Akun TikTok">' + avatarHtml(c) +
         '<div class="tt-account-text"><span class="muted small">Akan diposting ke akun TikTok:</span>' +
         '<strong>' + esc(c.nickname || c.username) + '</strong><span class="muted">@' + esc(c.username || '') + '</span>' +
-        (c.diperbarui ? '<span class="muted small">Data akun diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div><span class="chev" aria-hidden="true">›</span></button>';
+        (c.diperbarui ? '<span class="muted small">Data akun diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div>' + icon('chevronRight', 'chev') + '</button>';
     } else {
-      h += '<div class="error-box"><h3>Akun TikTok belum diketahui</h3><div>' + esc(state.tt.creatorError || 'Data akun TikTok belum dimuat.') + '</div></div>';
+      h += '<div class="notice notice-err">' + icon('alert') + '<div><b>Akun TikTok belum diketahui</b><div>' + esc(state.tt.creatorError || 'Data akun TikTok belum dimuat.') + '</div></div></div>';
     }
+    var dur = durationOf(row.no);
     h += '<div class="tt-preview">' + mediaHtml(row, true) + '<div class="tt-preview-text"><strong>' + esc(row.judul) + '</strong><span class="muted small">#' + row.no +
-      (durationOf(row.no) ? ' · ' + durationOf(row.no) + ' dtk' : '') + '</span></div></div>';
+      (dur ? ' · ' + dur + ' dtk' : '') + '</span><span class="muted small">Ketuk untuk memutar pratinjau</span></div></div>';
     h += '<div class="field"><label for="ttCaption" class="field-label">Caption</label>' +
       '<textarea id="ttCaption" name="caption" rows="6" disabled placeholder="Memuat caption…"></textarea>' +
-      '<div class="counter"><span id="ttCount">0</span> / ' + TT_MAX_CAPTION + '</div></div>';
+      '<div class="counter" aria-live="polite"><span id="ttCount">0</span> / ' + TT_MAX_CAPTION + '</div></div>';
     var opts = c && Array.isArray(c.privacy_level_options) ? c.privacy_level_options : [];
     h += '<fieldset class="field"><legend class="field-label">Siapa yang boleh melihat video ini <span class="req">wajib</span></legend><div class="radio-list" role="radiogroup">';
     opts.forEach(function (o) {
@@ -558,28 +612,27 @@
     if (!opts.length) h += '<div class="muted small">Pilihan privasi belum tersedia.</div>';
     h += '</div>';
     if (c && c.aplikasi_teraudit === false) {
-      h += '<div class="hint">Aplikasi ini belum lolos audit TikTok. Sampai lolos, TikTok bisa menolak postingan atau memaksanya menjadi privat (Hanya saya).</div>';
+      h += '<div class="notice notice-warn">' + icon('info') + '<div>Aplikasi ini belum lolos audit TikTok. Sampai lolos, TikTok bisa menolak postingan atau memaksanya menjadi privat (Hanya saya).</div></div>';
     }
-    h += '<div class="hint" id="ttBcPrivacy" hidden>Visibilitas konten bermerek tidak bisa diatur ke "Hanya saya".</div></fieldset>';
-    h += '<fieldset class="field"><legend class="field-label">Izinkan pengguna untuk</legend>' +
+    h += '<div class="notice notice-warn" id="ttBcPrivacy" hidden>' + icon('info') + '<div>Visibilitas konten bermerek tidak bisa diatur ke "Hanya saya".</div></div></fieldset>';
+    h += '<fieldset class="field"><legend class="field-label">Izinkan pengguna untuk</legend><div class="group">' +
       ttSwitch('komentar', 'Komentar', c && c.comment_disabled, c && c.comment_disabled ? 'Dinonaktifkan di pengaturan akun TikTok' : '') +
       ttSwitch('duet', 'Duet', c && c.duet_disabled, c && c.duet_disabled ? 'Dinonaktifkan di pengaturan akun TikTok' : '') +
-      ttSwitch('stitch', 'Stitch', c && c.stitch_disabled, c && c.stitch_disabled ? 'Dinonaktifkan di pengaturan akun TikTok' : '') + '</fieldset>';
-    h += '<fieldset class="field"><legend class="field-label">Pengungkapan konten komersial</legend>' +
-      ttSwitch('komersial', 'Video ini mempromosikan merek, produk, atau layanan', false, 'Nyalakan bila video berisi promosi.') +
+      ttSwitch('stitch', 'Stitch', c && c.stitch_disabled, c && c.stitch_disabled ? 'Dinonaktifkan di pengaturan akun TikTok' : '') + '</div></fieldset>';
+    h += '<fieldset class="field"><legend class="field-label">Pengungkapan konten komersial</legend><div class="group">' +
+      ttSwitch('komersial', 'Video ini mempromosikan merek, produk, atau layanan', false, 'Nyalakan bila video berisi promosi.') + '</div>' +
       '<div id="ttBc" class="bc-box" hidden>' +
       '<label class="check-row"><input type="checkbox" name="organic"><span><b>Merek Anda sendiri</b><span class="muted small">Kamu mempromosikan diri sendiri atau bisnismu.</span></span></label>' +
       '<label class="check-row"><input type="checkbox" name="branded"><span><b>Konten bermerek</b><span class="muted small">Kamu mempromosikan merek lain atau pihak ketiga.</span></span></label>' +
       '<div id="ttBcLabel" class="bc-label" hidden></div></div></fieldset>';
     h += '</div><div class="sheet-foot"><div id="ttErr" class="form-msg err" role="alert"></div>' +
       '<p class="consent" id="ttConsent"></p>' +
-      '<button class="btn btn-tiktok btn-block" type="submit" id="ttSubmit" disabled>' + ICON_TT + 'Posting ke TikTok</button></div></form>';
+      '<button class="btn btn-primary btn-block btn-lg" type="submit" id="ttSubmit" disabled>' + icon('tiktok') + '<span>Posting ke TikTok</span></button></div></form>';
     wrap.innerHTML = h;
     wrap.hidden = false;
     document.body.style.overflow = 'hidden';
     observePosters(wrap);
     ttValidate();
-    // caption default: bagian "Instagram Reels / TikTok"
     var ta = $('#ttCaption');
     var fill = function (text) {
       if (!ta.isConnected) return;
@@ -591,6 +644,8 @@
     if (row.captionPath) {
       state.src.getText(row.captionPath, { ref: CFG.mainRef }).then(function (r) { fill(MD.captionSection(r.text, /tiktok/i)); }, function () { fill(''); });
     } else fill('');
+    var closeBtn = wrap.querySelector('.sheet-head .icon-btn');
+    if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
 
   function closeTikTok() {
@@ -598,7 +653,7 @@
     $$('video', w).forEach(function (v) { try { v.pause(); } catch (e) { /* */ } });
     w.hidden = true;
     w.innerHTML = '';
-    if ($('#settings').hidden) document.body.style.overflow = '';
+    document.body.style.overflow = '';
   }
 
   /* Validasi panel sesuai pedoman UX TikTok; memperbarui tombol, label, dan teks persetujuan. */
@@ -641,7 +696,6 @@
     if (bcActive && priv === 'SELF_ONLY') errs.push('Konten bermerek tidak bisa diposting dengan privasi "Hanya saya". Pilih privasi lain.');
     var busy = state.busy['tt' + no];
     $('#ttSubmit').disabled = errs.length > 0 || !!busy;
-    // tampilkan pesan hanya setelah pengguna mulai mengisi (kecuali pesan aturan penting)
     var shown = errs.filter(function (e) { return e && (f.getAttribute('data-touched') || !/^Pilih siapa/.test(e)); });
     $('#ttErr').textContent = shown[0] || '';
     return { ok: !errs.length, priv: priv, kom: kom, org: org, br: br, caption: cap };
@@ -671,7 +725,7 @@
     };
     state.busy['tt' + no] = true;
     $('#ttSubmit').disabled = true;
-    $('#ttSubmit').lastChild.textContent = 'Mengirim…';
+    $('#ttSubmit span').textContent = 'Mengirim…';
     ttMutate(no, function (list) {
       var cur = ttLatest(list, no);
       if (cur && cur.status === 'diminta') throw new ApiError(0, 'Video #' + no + ' sudah ada di antrean TikTok.');
@@ -682,7 +736,7 @@
       toast('Akan diposting otomatis pada jadwal berikutnya (11.22 / 19.22 WIB); status muncul di sini.' + (DEMO ? ' (demo)' : ''), 'ok');
     }, function (e) {
       toast('Gagal mengirim ke antrean TikTok: ' + (e && e.message ? e.message : e), 'err');
-      if ($('#ttForm')) { $('#ttSubmit').lastChild.textContent = 'Posting ke TikTok'; }
+      if ($('#ttForm')) $('#ttSubmit span').textContent = 'Posting ke TikTok';
     }).then(function () {
       delete state.busy['tt' + no];
       ttValidate();
@@ -726,48 +780,59 @@
     });
   }
 
-  /* ===== HTML ===== */
-  var ICON_PLAY = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M7 4.5v15l13-7.5-13-7.5Z"/></svg>';
-  function playBtnHtml() { return '<button class="play-btn" type="button" data-act="play" aria-label="Putar video">' + ICON_PLAY + '</button>'; }
+  /* ===== Komponen HTML ===== */
+  function playBtnHtml() { return '<button class="play-btn" type="button" data-act="play" aria-label="Putar video">' + icon('play') + '</button>'; }
 
   function mediaHtml(row, withBadge) {
-    if (!row.videoPath) return '<div class="media"><div class="ph">Video belum tersedia</div></div>';
+    if (!row.videoPath) return '<div class="media"><div class="ph">' + icon('film') + '<span>Video belum tersedia</span></div></div>';
     return '<div class="media" data-poster="' + esc(row.posterPath) + '" data-video="' + esc(row.videoPath) + '" data-srt="' + esc(row.srtPath) + '">' +
-      '<div class="ph">Memuat poster…</div>' +
-      (withBadge ? '<span class="no-badge">#' + row.no + '</span>' : '') +
+      '<div class="ph skel-bg" aria-hidden="true"></div>' +
+      (withBadge ? '<span class="media-chip">#' + row.no + '</span>' : '') +
       playBtnHtml() + '</div>';
   }
 
   function thumbHtml(row) {
-    if (!row.videoPath) return '<div class="thumb">—</div>';
+    if (!row.videoPath) return '<div class="thumb">' + icon('film') + '</div>';
     return '<button class="thumb" type="button" data-act="modal" data-no="' + row.no + '" data-poster="' + esc(row.posterPath) + '" aria-label="Putar video #' + row.no + '">' +
-      '<span class="ph">#' + row.no + '</span><span class="mini-play">' + ICON_PLAY + '</span></button>';
+      '<span class="ph skel-bg" aria-hidden="true"></span><span class="mini-play">' + icon('play') + '</span></button>';
   }
 
   function captionHtml(row) {
-    return '<details class="caption" data-caption="' + esc(row.captionPath) + '"><summary>Lihat caption</summary>' +
+    return '<details class="disclosure" data-caption="' + esc(row.captionPath) + '"><summary>' + icon('list') + '<span>Caption</span>' + icon('chevronDown', 'chev') + '</summary>' +
       '<div class="caption-text">Memuat…</div>' +
-      '<div class="caption-actions" hidden><button class="btn btn-ghost btn-sm" type="button" data-act="copy">Salin caption</button></div></details>';
+      '<div class="caption-actions" hidden><button class="btn btn-ghost btn-sm" type="button" data-act="copy">' + icon('copy') + 'Salin caption</button></div></details>';
   }
 
-  function emptyHtml(icon, title, text) {
-    return '<div class="empty"><span class="big">' + icon + '</span><strong>' + esc(title) + '</strong>' + esc(text || '') + '</div>';
+  function emptyHtml(ic, title, text, action) {
+    return '<div class="empty"><span class="empty-ico">' + icon(ic) + '</span><strong>' + esc(title) + '</strong>' +
+      (text ? '<p>' + esc(text) + '</p>' : '') + (action || '') + '</div>';
   }
 
-  function sectionTitle(title, extra) {
-    return '<div class="section-title"><h2>' + esc(title) + '</h2>' + (extra || '') + '</div>';
+  function pageHead(title, sub, extra) {
+    return '<header class="page-head"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' + (extra || '') + '</header>';
   }
+  function sectionHead(title, ic, extra) {
+    return '<div class="section-head"><h2>' + (ic ? icon(ic) : '') + esc(title) + '</h2>' + (extra || '') + '</div>';
+  }
+  function countPill(n, kind) { return '<span class="count-pill ' + (kind || '') + '">' + n + '</span>'; }
 
   function errorHtml() {
     var e = state.error;
     var showSet = !DEMO && (e.status === 401 || e.status === 403 || e.status === 404);
-    return '<div class="error-box"><h3>Data belum bisa dimuat</h3><div>' + esc(e.message || String(e)) + '</div>' +
-      '<div class="actions"><button class="btn btn-primary" type="button" data-act="reload">Coba lagi</button>' +
-      (showSet ? '<button class="btn btn-ghost" type="button" data-act="settings">Pengaturan</button>' : '<span></span>') + '</div></div>';
+    return '<div class="notice notice-err notice-block">' + icon('alert') + '<div><b>Data belum bisa dimuat</b><div>' + esc(e.message || String(e)) + '</div>' +
+      '<div class="row-actions"><button class="btn btn-primary btn-sm" type="button" data-act="reload">' + icon('refresh') + 'Coba lagi</button>' +
+      (showSet ? '<button class="btn btn-ghost btn-sm" type="button" data-act="goto" data-tab="akun">' + icon('key') + 'Buka Akun</button>' : '') + '</div></div></div>';
   }
 
   function skeletonHtml() {
-    return '<div class="skel" style="height:22px;width:55%;margin:4px"></div><div class="skel" style="height:420px"></div><div class="skel" style="height:120px"></div>';
+    return '<div class="skel" style="height:28px;width:55%;margin:6px 0 4px"></div><div class="skel" style="height:16px;width:40%;margin-bottom:16px"></div>' +
+      '<div class="skel-card"><div class="skel" style="aspect-ratio:9/16;max-height:52vh;border-radius:16px 16px 0 0"></div><div style="padding:16px"><div class="skel" style="height:20px;width:70%"></div><div class="skel" style="height:14px;width:40%;margin-top:10px"></div><div class="skel" style="height:48px;margin-top:16px"></div></div></div>';
+  }
+
+  function noTokenHtml() {
+    return emptyHtml('key', 'Sambungkan GitHub dulu', 'Studio butuh token GitHub untuk membaca video dan jadwal dari repo bawaulin-konten.',
+      '<div class="empty-actions"><button class="btn btn-primary" type="button" data-act="goto" data-tab="akun">' + icon('key') + 'Masukkan token</button>' +
+      '<a class="btn btn-ghost" href="?demo=1">' + icon('flask') + 'Coba mode demo</a></div>');
   }
 
   function rowsBy(fn) { return state.posting ? state.posting.rows.filter(fn) : []; }
@@ -781,91 +846,145 @@
   }
   function revisionRows() { return rowsBy(function (r) { return r.acc === 'rev' && !r.posted; }); }
   function revisionDoneRows() { return rowsBy(function (r) { return /revisi selesai/i.test(r.catatan); }); }
+  function titleFor(no) { var r = findRow(no); return r ? r.judul : ''; }
+  function shortDate(iso) {
+    var m = /(\d{4})-(\d{2})-(\d{2})/.exec(iso || '');
+    if (!m) return iso || '';
+    return MD.dateLabel(MD.fromWib(+m[1], +m[2] - 1, +m[3], 12, 0)).replace(/^\w+, /, '');
+  }
 
-  function renderMenunggu() {
+  /* ===== Layar: Review ===== */
+  function renderReview() {
+    var waiting = waitingRows();
     var rows = rowsBy(function (r) { return !r.posted && (r.acc === 'wait' || (r.acc === 'ok' && state.recentAcc[r.no])); });
-    var h = sectionTitle('Menunggu acc', '<span class="pill pill-wait">' + waitingRows().length + ' video</span>');
+    var sub = waiting.length ? '<b>' + waiting.length + ' video</b> menunggu keputusanmu' : 'Tidak ada video yang menunggu';
+    var h = pageHead('Perlu ditinjau', sub);
+    h += '<nav class="stats" aria-label="Ringkasan">' +
+      '<button class="stat-tile" type="button" data-act="goto" data-tab="review"><span class="dot d-wait"></span><b>' + waiting.length + '</b><span>Menunggu</span></button>' +
+      '<button class="stat-tile" type="button" data-act="goto" data-tab="jadwal"><span class="dot d-ok"></span><b>' + scheduledRows().length + '</b><span>Terjadwal</span></button>' +
+      '<button class="stat-tile" type="button" data-act="goto" data-tab="revisi"><span class="dot d-rev"></span><b>' + revisionRows().length + '</b><span>Revisi</span></button></nav>';
     if (!rows.length) {
-      return h + emptyHtml('🎉', 'Semua video sudah ditinjau', 'Video baru muncul di sini setelah sesi produksi berikutnya.');
+      h += emptyHtml('checkCircle', 'Semua video sudah ditinjau', 'Video baru muncul di sini setelah sesi produksi berikutnya (' + nextSessionText() + ').');
     }
-    h += '<p class="lead">Tonton, baca caption, lalu ketuk ✅ Acc atau ✏️ Revisi.</p>';
     rows.forEach(function (r) {
       var busy = state.busy[r.no];
       if (r.acc === 'ok') {
-        h += '<article class="card card-acc" data-no="' + r.no + '">' + mediaHtml(r, true) +
-          '<div class="card-body"><h3>' + esc(r.judul) + '</h3>' +
-          '<div class="meta"><span class="pill pill-ok">✅ Acc</span><span>#' + r.no + '</span><span>· tayang di Instagram sesuai jadwal (tab Terjadwal)</span></div>' +
+        h += '<article class="vcard card-acc" data-no="' + r.no + '">' + mediaHtml(r, true) +
+          '<div class="vbody"><h3>' + esc(r.judul) + '</h3>' +
+          '<div class="meta">' + badge('ok', 'Disetujui') + '<span>Tayang di Instagram sesuai jadwal</span></div>' +
           '<div class="tt-wrap">' + ttStatusHtml(r) + '</div></div></article>';
         return;
       }
-      h += '<article class="card" data-no="' + r.no + '">' + mediaHtml(r, true) +
-        '<div class="card-body"><h3>' + esc(r.judul) + '</h3>' +
-        '<div class="meta"><span class="pill pill-wait">⏳ Menunggu</span><span>#' + r.no + '</span>' +
-        (r.tanggal ? '<span>· dibuat ' + esc(r.tanggal) + '</span>' : '') + '</div>' +
-        (r.catatan ? '<div class="note done">' + esc(r.catatan) + '</div>' : '') +
+      h += '<article class="vcard" data-no="' + r.no + '">' + mediaHtml(r, true) +
+        '<div class="vbody"><h3>' + esc(r.judul) + '</h3>' +
+        '<div class="meta">' + badge('wait', 'Menunggu acc') + '<span>#' + r.no + (r.tanggal ? ' · dibuat ' + esc(shortDate(r.tanggal)) : '') + '</span></div>' +
+        (r.catatan ? '<div class="note note-info">' + esc(r.catatan) + '</div>' : '') +
         captionHtml(r) +
         '<div class="actions" data-role="main-actions">' +
-        '<button class="btn btn-ok" type="button" data-act="acc"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : '✅ Acc') + '</button>' +
-        '<button class="btn btn-rev" type="button" data-act="open-rev"' + (busy ? ' disabled' : '') + '>✏️ Revisi</button></div>' +
+        '<button class="btn btn-outline-rev" type="button" data-act="open-rev"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Revisi</button>' +
+        '<button class="btn btn-ok" type="button" data-act="acc"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Acc') + '</button></div>' +
         '<form class="rev-form" hidden>' +
-        '<label for="rev-' + r.no + '">Catatan revisi (wajib)</label>' +
-        '<textarea id="rev-' + r.no + '" name="note" required maxlength="500" placeholder="Contoh: teks pembuka terlalu cepat, ganti musik yang lebih ceria"></textarea>' +
+        '<label for="rev-' + r.no + '" class="field-label">Apa yang perlu diubah? <span class="req">wajib</span></label>' +
+        '<textarea id="rev-' + r.no + '" name="note" required maxlength="500" rows="3" placeholder="Contoh: teks pembuka terlalu cepat, ganti musik yang lebih ceria"></textarea>' +
+        '<p class="muted small help">Catatan ini dibaca sesi produksi berikutnya.</p>' +
         '<div class="actions"><button class="btn btn-ghost" type="button" data-act="cancel-rev">Batal</button>' +
-        '<button class="btn btn-danger" type="submit" disabled>Kirim revisi</button></div></form>' +
+        '<button class="btn btn-danger" type="submit" disabled>' + icon('send') + 'Kirim revisi</button></div></form>' +
         '</div></article>';
     });
+    h += productionCardHtml();
     return h;
   }
 
-  function renderTerjadwal() {
+  function nextSessionText() {
+    var s = MD.productionSessions(now(), 1)[0];
+    return MD.dayLabel(s, now()).toLowerCase() + ' ' + MD.timeLabel(s) + ' WIB';
+  }
+
+  function productionCardHtml() {
+    var s = state.status;
+    var sessions = MD.productionSessions(now(), 2);
+    var h = '<section class="card pad prod" aria-labelledby="prodH"><div class="card-head"><h2 id="prodH">' + icon('clapper') + 'Status produksi</h2>' +
+      '<span class="muted small">Sen–Jum 01.05 & 06.05</span></div>';
+    h += '<div class="prod-next"><span class="muted small">Sesi berikutnya · 2 video</span><b>' + esc(MD.dayLabel(sessions[0], now())) + ' · ' + MD.timeLabel(sessions[0]) + ' WIB</b>' +
+      '<span class="muted small">' + esc(MD.relLabel(sessions[0], now())) + ' · lalu ' + esc(MD.dayLabel(sessions[1], now()).toLowerCase()) + ' ' + MD.timeLabel(sessions[1]) + '</span></div>';
+    if (state.statusError && !s) return h + '<div class="notice notice-err">' + icon('alert') + '<div>STATUS.md belum bisa dimuat: ' + esc(state.statusError) + '</div></div></section>';
+    if (!s) return h + '</section>';
+    if (s.antrean.length) {
+      h += '<div class="prod-row"><span class="label">Antrean</span><div class="chips">';
+      s.antrean.slice(0, 8).forEach(function (n, i) {
+        var t = titleFor(n);
+        h += '<span class="chip' + (i < 2 ? ' chip-next' : '') + '"' + (t ? ' title="' + esc(t) + '"' : '') + '>#' + n + '</span>';
+      });
+      if (s.antrean.length > 8) h += '<span class="chip">+' + (s.antrean.length - 8) + '</span>';
+      h += '</div></div>';
+    }
+    var last = s.selesai[0];
+    if (last) {
+      var bits = [last.gaya, last.durasi, last.suara].filter(Boolean).map(esc).join(' · ');
+      h += '<div class="prod-row"><span class="label">Terakhir selesai</span><div class="prod-last"><b>' + esc(last.judul || ('#' + last.nomor)) + '</b>' +
+        '<span class="muted small">#' + esc(last.nomor) + ' · ' + esc(shortDate(last.tanggal)) + (bits ? ' · ' + bits : '') + '</span>' +
+        (last.catatan ? '<div class="note note-info">' + esc(last.catatan) + '</div>' : '') + '</div></div>';
+    }
+    if (s.gagal.length) {
+      h += '<div class="prod-row"><span class="label">Gagal / dipindah</span><div>' + badge('rev', s.gagal.length + ' video', 'alert') + '<ul class="bul mt8">' +
+        s.gagal.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div></div>';
+    } else {
+      h += '<div class="prod-row"><span class="label">Gagal / dipindah</span><span class="muted small">Tidak ada</span></div>';
+    }
+    if (s.gaya.length) h += '<div class="prod-row"><span class="label">Gaya terakhir</span><span class="small">' + s.gaya.map(esc).join(' · ') + '</span></div>';
+    return h + '</section>';
+  }
+
+  /* ===== Layar: Jadwal ===== */
+  function renderJadwal() {
     var rows = scheduledRows();
     var slots = MD.postingSlots(now(), rows.length);
-    var h = sectionTitle('Terjadwal', '<span class="pill pill-ok">' + rows.length + ' video</span>');
-    h += '<p class="lead">Slot harian 11.22 & 19.22 WIB, satu video per slot, urut dari atas.</p>';
+    var h = pageHead('Jadwal tayang', 'Slot harian <b>11.22</b> & <b>19.22 WIB</b>, satu video per slot, urut dari atas.');
+    h += sectionHead('Antrean Instagram', 'instagram', countPill(rows.length, 'ok'));
     if (!rows.length) {
-      h += emptyHtml('🗓️', 'Belum ada video terjadwal', 'Video yang kamu acc akan muncul di sini.');
+      h += emptyHtml('calendar', 'Belum ada video terjadwal', 'Video yang kamu acc akan muncul di sini dengan perkiraan jam tayang.', '<button class="btn btn-ghost btn-sm" type="button" data-act="goto" data-tab="review">Buka Review</button>');
     } else {
-      h += '<div class="list">';
+      h += '<ol class="timeline">';
       rows.forEach(function (r, i) {
         var s = slots[i], busy = state.busy[r.no];
-        h += '<div class="item" data-no="' + r.no + '">' + thumbHtml(r) + '<div class="item-main">' +
+        h += '<li class="item sched" data-no="' + r.no + '">' + thumbHtml(r) + '<div class="item-main">' +
           '<div class="slot"><span>' + esc(MD.dayLabel(s, now())) + ' · ' + MD.timeLabel(s) + ' WIB</span><span class="rel">' + esc(MD.relLabel(s, now())) + '</span></div>' +
           '<h3>' + esc(r.judul) + '</h3>' +
-          '<div class="meta"><span class="pill pill-ok">✅ Acc</span><span>#' + r.no + '</span><span>· perkiraan</span></div>' +
+          '<div class="meta">' + badge('ok', 'Acc') + '<span>#' + r.no + ' · perkiraan</span></div>' +
           '<div class="item-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="unacc"' + (busy ? ' disabled' : '') + '>' +
-          (busy ? 'Menyimpan…' : 'Batalkan acc') + '</button></div>' +
-          '<div class="tt-wrap">' + ttStatusHtml(r) + '</div></div></div>';
+          (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan acc') + '</button></div></div>' +
+          '<div class="tt-wrap">' + ttStatusHtml(r) + '</div></li>';
       });
-      h += '</div>';
+      h += '</ol>';
     }
     h += renderTikTokSection();
     var posted = postedRows();
-    h += sectionTitle('Sudah tayang', '<span class="pill pill-muted">' + posted.length + '</span>');
+    h += sectionHead('Sudah tayang', 'checkCircle', countPill(posted.length));
     if (!posted.length) {
-      h += emptyHtml('📭', 'Belum ada yang tayang', '');
+      h += emptyHtml('inbox', 'Belum ada yang tayang', '');
     } else {
       h += '<div class="list">';
       posted.forEach(function (r) {
         var v = state.posting.views[r.no];
         var stats = '';
         if (v && (v.views || v.jangkauan || v.rata)) {
-          stats = '<div class="stats">' +
-            (v.views ? '<span class="stat">👁 <b>' + esc(v.views) + '</b> views 7 hari</span>' : '') +
-            (v.jangkauan ? '<span class="stat">📣 <b>' + esc(v.jangkauan) + '</b> jangkauan</span>' : '') +
-            (v.rata ? '<span class="stat">⏱ <b>' + esc(v.rata) + '</b> rata-rata</span>' : '') + '</div>';
+          stats = '<div class="stats-inline">' +
+            (v.views ? '<span class="stat">' + icon('eye') + '<b>' + esc(v.views) + '</b> views 7 hari</span>' : '') +
+            (v.jangkauan ? '<span class="stat">' + icon('users') + '<b>' + esc(v.jangkauan) + '</b> jangkauan</span>' : '') +
+            (v.rata ? '<span class="stat">' + icon('timer') + '<b>' + esc(v.rata) + '</b> rata-rata</span>' : '') + '</div>';
         } else if (v) {
-          stats = '<div class="stats"><span class="stat muted">Views belum dicatat</span></div>';
+          stats = '<div class="stats-inline"><span class="stat muted">Views belum dicatat</span></div>';
         }
         var when = r.diposting.date ? MD.dateLabel(r.diposting.date) + ' · ' + MD.timeLabel(r.diposting.date) + ' WIB' : r.diposting.label;
-        h += '<div class="item"><div class="item-main"><h3>' + esc(r.judul) + '</h3>' +
-          '<div class="meta"><span>#' + r.no + '</span><span>· ' + esc(when) + '</span></div>' + stats +
-          (r.diposting.url ? '<div class="item-actions"><a class="btn btn-ghost btn-sm" href="' + esc(safeUrl(r.diposting.url)) + '" target="_blank" rel="noopener">Lihat di Instagram ↗</a></div>' : '') +
+        h += '<div class="item posted"><div class="item-main"><h3>' + esc(r.judul) + '</h3>' +
+          '<div class="meta"><span>#' + r.no + ' · ' + esc(when) + '</span>' + ttChip(r.no) + '</div>' + stats +
+          (r.diposting.url ? '<div class="item-actions"><a class="btn btn-ghost btn-sm" href="' + esc(safeUrl(r.diposting.url)) + '" target="_blank" rel="noopener">' + icon('instagram') + 'Lihat di Instagram' + icon('external', 'ico-sm') + '</a></div>' : '') +
           '</div></div>';
       });
       h += '</div>';
     }
     if (state.posting.platform) {
-      h += '<details class="caption"><summary>Platform dan jam tayang</summary><div class="plain">' + esc(MD.stripMd(state.posting.platform)) + '</div></details>';
+      h += '<details class="disclosure standalone"><summary>' + icon('info') + '<span>Platform dan jam tayang</span>' + icon('chevronDown', 'chev') + '</summary><div class="plain">' + esc(MD.stripMd(state.posting.platform)) + '</div></details>';
     }
     return h;
   }
@@ -874,147 +993,113 @@
     var list = state.tt.list || [];
     var pending = list.filter(function (e) { return e.status === 'diminta'; });
     var hist = list.filter(function (e) { return e.status !== 'diminta'; }).slice().reverse().slice(0, 15);
-    var h = sectionTitle('TikTok', '<span class="pill pill-tt">' + pending.length + ' diminta</span>');
-    if (state.tt.error) h += '<div class="error-box"><div>' + esc(state.tt.error) + '</div></div>';
+    var h = sectionHead('TikTok', 'tiktok', countPill(pending.length + ' diminta', 'tt'));
+    if (state.tt.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(state.tt.error) + '</div></div>';
     if (state.tt.creator) {
-      h += '<p class="lead">Akun: <b>' + esc(state.tt.creator.nickname || state.tt.creator.username) + '</b> @' + esc(state.tt.creator.username || '') +
+      h += '<p class="lead">Akun <b>' + esc(state.tt.creator.nickname || state.tt.creator.username) + '</b> @' + esc(state.tt.creator.username || '') +
         ' · diposting otomatis pada jadwal berikutnya (' + esc(nextSlotLabel()) + ').</p>';
     } else if (state.tt.creatorError) {
       h += '<p class="lead">' + esc(state.tt.creatorError) + '</p>';
     }
-    if (!pending.length) h += emptyHtml('🎵', 'Belum ada permintaan TikTok', 'Ketuk "Posting ke TikTok" pada video yang sudah di-acc.');
+    if (!pending.length) h += emptyHtml('tiktok', 'Belum ada permintaan TikTok', 'Ketuk "Posting ke TikTok" pada video yang sudah di-acc.');
     else {
       h += '<div class="list">';
       pending.forEach(function (e) {
         var no = Number(e.nomor), busy = state.busy['tt' + no];
         h += '<div class="item tt-item" data-no="' + no + '"><div class="item-main"><h3>' + esc(e.judul || ('Video #' + no)) + '</h3>' +
-          '<div class="meta"><span class="pill pill-tt">' + ICON_TT + 'Diminta</span><span>#' + no + '</span><span>· ' + esc(privacyLabel(e.privacy_level)) + '</span></div>' +
-          '<div class="muted small" style="margin-top:6px">Diminta ' + esc(isoLabel(e.diminta)) + ' · jadwal berikutnya ' + esc(nextSlotLabel()) + '</div>' +
+          '<div class="meta">' + badge('wait', 'Diminta', 'tiktok') + '<span>#' + no + ' · ' + esc(privacyLabel(e.privacy_level)) + '</span></div>' +
+          '<div class="muted small mt8">Diminta ' + esc(isoLabel(e.diminta)) + ' · jadwal berikutnya ' + esc(nextSlotLabel()) + '</div>' +
           '<div class="item-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan') + '</button></div></div></div>';
       });
       h += '</div>';
     }
     if (hist.length) {
-      h += '<div class="section-title"><h2 class="h-sub">Riwayat TikTok</h2></div><div class="list">';
+      h += '<details class="disclosure standalone"><summary>' + icon('clock') + '<span>Riwayat TikTok (' + hist.length + ')</span>' + icon('chevronDown', 'chev') + '</summary><div class="list inner">';
       hist.forEach(function (e) {
-        var pill = e.status === 'tayang' ? '<span class="pill pill-ok">Tayang ✓</span>' : e.status === 'gagal' ? '<span class="pill pill-rev">Gagal</span>' : '<span class="pill pill-muted">Dibatalkan</span>';
+        var b = e.status === 'tayang' ? badge('ok', 'Tayang') : e.status === 'gagal' ? badge('rev', 'Gagal') : badge('muted', 'Dibatalkan', false);
         h += '<div class="item tt-hist"><div class="item-main"><h3>' + esc(e.judul || ('Video #' + e.nomor)) + '</h3>' +
-          '<div class="meta">' + pill + '<span>#' + esc(e.nomor) + '</span><span>· ' + esc(isoLabel(e.selesai || e.diminta)) + '</span></div>' +
-          (e.pesan ? '<div class="note' + (e.status === 'gagal' ? '' : ' done') + '">' + esc(e.pesan) + '</div>' : '') + '</div></div>';
+          '<div class="meta">' + b + '<span>#' + esc(e.nomor) + ' · ' + esc(isoLabel(e.selesai || e.diminta)) + '</span></div>' +
+          (e.pesan ? '<div class="note' + (e.status === 'gagal' ? ' note-rev' : ' note-info') + '">' + esc(e.pesan) + '</div>' : '') + '</div></div>';
       });
-      h += '</div>';
+      h += '</div></details>';
     }
     return h;
   }
 
-  function nextSessionText() {
-    var s = MD.productionSessions(now(), 1)[0];
-    return MD.dayLabel(s, now()) + ' ' + MD.timeLabel(s) + ' WIB (' + MD.relLabel(s, now()) + ')';
-  }
-
+  /* ===== Layar: Revisi ===== */
   function renderRevisi() {
     var rows = revisionRows();
-    var h = sectionTitle('Revisi', '<span class="pill pill-rev">' + rows.length + ' video</span>');
+    var h = pageHead('Revisi', 'Dikerjakan pada sesi produksi berikutnya: <b>' + esc(nextSessionText()) + '</b>');
+    h += sectionHead('Menunggu produksi', 'pencil', countPill(rows.length, 'rev'));
     if (!rows.length) {
-      h += emptyHtml('👌', 'Tidak ada revisi yang menunggu', 'Video yang kamu minta revisi akan muncul di sini.');
+      h += emptyHtml('checkCircle', 'Tidak ada revisi yang menunggu', 'Video yang kamu minta revisi akan muncul di sini.');
     } else {
-      h += '<p class="lead">Dikerjakan pada sesi produksi berikutnya: ' + esc(nextSessionText()) + '.</p><div class="list">';
+      h += '<div class="list">';
       rows.forEach(function (r) {
-        h += '<div class="item" data-no="' + r.no + '">' + thumbHtml(r) + '<div class="item-main"><h3>' + esc(r.judul) + '</h3>' +
-          '<div class="meta"><span class="pill pill-rev">❌ Revisi</span><span>#' + r.no + '</span></div>' +
-          '<div class="note">' + esc(r.catatan || '(tanpa catatan)') + '</div>' +
-          '<div class="meta"><span class="pill pill-orange">Menunggu sesi produksi berikutnya</span></div></div></div>';
+        h += '<div class="item rev-item" data-no="' + r.no + '">' + thumbHtml(r) + '<div class="item-main"><h3>' + esc(r.judul) + '</h3>' +
+          '<div class="meta">' + badge('rev', 'Revisi') + '<span>#' + r.no + '</span></div>' +
+          '<div class="note note-rev">' + esc(r.catatan || '(tanpa catatan)') + '</div>' +
+          '<div class="meta mt8">' + badge('orange', 'Menunggu sesi produksi berikutnya', 'clock') + '</div></div></div>';
       });
       h += '</div>';
     }
     var done = revisionDoneRows();
-    h += sectionTitle('Riwayat revisi selesai', '<span class="pill pill-muted">' + done.length + '</span>');
-    if (!done.length) h += emptyHtml('🗂️', 'Belum ada riwayat', '');
+    h += sectionHead('Riwayat revisi selesai', 'clock', countPill(done.length));
+    if (!done.length) h += emptyHtml('inbox', 'Belum ada riwayat', '');
     else {
       h += '<div class="list">';
       done.forEach(function (r) {
-        var st = r.posted ? '<span class="pill pill-muted">Sudah tayang</span>' : r.acc === 'ok' ? '<span class="pill pill-ok">✅ Acc</span>' : r.acc === 'rev' ? '<span class="pill pill-rev">❌ Revisi lagi</span>' : '<span class="pill pill-wait">⏳ Menunggu acc</span>';
+        var st = r.posted ? badge('muted', 'Sudah tayang', 'checkCircle') : r.acc === 'ok' ? badge('ok', 'Acc') : r.acc === 'rev' ? badge('rev', 'Revisi lagi') : badge('wait', 'Menunggu acc');
         h += '<div class="item"><div class="item-main"><h3>' + esc(r.judul) + '</h3><div class="meta">' + st + '<span>#' + r.no + '</span></div>' +
-          '<div class="note done">' + esc(r.catatan) + '</div></div></div>';
+          '<div class="note note-ok">' + esc(r.catatan) + '</div></div></div>';
       });
       h += '</div>';
     }
     return h;
   }
 
-  function titleFor(no) {
-    var r = state.posting && state.posting.rows.filter(function (x) { return x.no === no; })[0];
-    return r ? r.judul : '';
-  }
-
-  function renderProduksi() {
-    var s = state.status;
-    var sessions = MD.productionSessions(now(), 2);
-    var h = '<div class="summary-grid">' +
-      '<div class="card"><b>' + waitingRows().length + '</b><span>Menunggu acc</span></div>' +
-      '<div class="card"><b>' + scheduledRows().length + '</b><span>Terjadwal</span></div>' +
-      '<div class="card"><b>' + postedRows().length + '</b><span>Sudah tayang</span></div></div>';
-
-    h += sectionTitle('Sesi produksi berikutnya');
-    h += '<div class="card"><div class="card-body"><div class="big-time">' + esc(MD.dayLabel(sessions[0], now())) + ' · ' + MD.timeLabel(sessions[0]) + ' WIB</div>' +
-      '<div class="muted">' + esc(MD.relLabel(sessions[0], now())) + ' · lalu ' + esc(MD.dayLabel(sessions[1], now()).toLowerCase()) + ' ' + MD.timeLabel(sessions[1]) + ' WIB</div>' +
-      '<div class="meta"><span class="pill pill-orange">Senin–Jumat 01.05 & 06.05 WIB</span><span class="pill pill-muted">2 video per sesi</span></div>';
-    if (s && s.antrean.length) {
-      h += '<div class="muted small" style="margin-top:12px">Antrean berikutnya</div><div class="chips">';
-      s.antrean.forEach(function (n, i) {
-        var t = titleFor(n);
-        h += '<span class="chip' + (i < 2 ? ' next' : '') + '"' + (t ? ' title="' + esc(t) + '"' : '') + '>#' + n + '</span>';
-      });
-      h += '</div><div class="muted small" style="margin-top:8px">Sorotan oranye = dikerjakan di sesi berikutnya.</div>';
-    } else if (s) {
-      h += '<div class="muted small" style="margin-top:12px">Antrean kosong.</div>';
+  /* ===== Layar: Akun ===== */
+  function renderAkun() {
+    var has = !!store.get(TOKEN_KEY);
+    var h = pageHead('Akun', 'Koneksi TikTok dan GitHub untuk Studio.');
+    h += ttAccountCardHtml();
+    // GitHub
+    h += '<section class="card pad" aria-labelledby="ghH"><div class="card-head"><h2 id="ghH">' + icon('key') + 'Token GitHub</h2>' +
+      (DEMO ? badge('orange', 'Mode demo', 'flask') : has ? badge('ok', 'Tersimpan') : badge('muted', 'Belum ada', false)) + '</div>' +
+      '<p class="muted small">Studio membaca dan menulis langsung ke repo privat <code>' + CFG.owner + '/' + CFG.repo + '</code>. Token hanya disimpan di HP ini.</p>';
+    if (DEMO) {
+      h += '<div class="notice notice-warn">' + icon('flask') + '<div>Mode demo memakai data contoh; perubahan tidak disimpan ke mana pun.</div></div>' +
+        '<a class="btn btn-ghost btn-block" href="./">' + icon('logout') + 'Keluar dari demo</a>';
     }
-    h += '</div></div>';
-
-    if (state.statusError && !s) {
-      h += '<div class="error-box"><h3>STATUS.md belum bisa dimuat</h3><div>' + esc(state.statusError) + '</div></div>';
-      return h;
+    h += '<form id="tokenForm" class="token-form" autocomplete="off">' +
+      '<label for="tokenInput" class="field-label">' + (has ? 'Ganti token' : 'Tempel token') + '</label>' +
+      '<div class="field-row"><input id="tokenInput" type="password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-describedby="tokenMsg" placeholder="' + (has ? 'Token tersimpan — tempel untuk mengganti' : 'github_pat_…') + '">' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-act="toggle-token" aria-pressed="false">Lihat</button></div>' +
+      '<div id="tokenMsg" class="form-msg" role="status"></div>' +
+      '<button class="btn btn-primary btn-block" type="submit">' + icon('check') + 'Simpan &amp; periksa</button></form>';
+    if (has) {
+      h += '<button class="btn btn-danger-ghost btn-block mt12" type="button" data-act="logout">' + icon('logout') + 'Keluar (hapus token dari HP ini)</button>';
     }
-    if (!s) return h;
-
-    var last = s.selesai[0];
-    h += sectionTitle('Terakhir selesai');
-    if (!last) h += emptyHtml('🎬', 'Belum ada video selesai', '');
-    else {
-      h += '<div class="card"><div class="card-body"><h3>' + esc(last.judul || ('#' + last.nomor)) + '</h3>' +
-        '<div class="meta"><span>#' + esc(last.nomor) + '</span><span>· ' + esc(last.tanggal) + '</span></div>' +
-        '<dl class="kv">' +
-        (last.gaya ? '<dt>Gaya</dt><dd>' + esc(last.gaya) + '</dd>' : '') +
-        (last.suara ? '<dt>Suara</dt><dd>' + esc(last.suara) + '</dd>' : '') +
-        (last.durasi ? '<dt>Durasi</dt><dd>' + esc(last.durasi) + '</dd>' : '') + '</dl>' +
-        (last.catatan ? '<div class="note done">' + esc(last.catatan) + '</div>' : '') + '</div></div>';
-      var more = s.selesai.slice(1, 6);
-      if (more.length) {
-        h += '<div class="list">';
-        more.forEach(function (x) {
-          h += '<div class="item"><div class="item-main"><h3>' + esc(x.judul || ('#' + x.nomor)) + '</h3><div class="meta"><span>#' + esc(x.nomor) + '</span><span>· ' + esc(x.tanggal) + '</span>' +
-            (x.gaya ? '<span>· ' + esc(x.gaya) + '</span>' : '') + (x.durasi ? '<span>· ' + esc(x.durasi) + '</span>' : '') + '</div>' +
-            (x.catatan ? '<div class="note done">' + esc(x.catatan) + '</div>' : '') + '</div></div>';
-        });
-        h += '</div>';
-      }
+    h += '</section>';
+    h += '<details class="disclosure standalone card-like"' + (has || DEMO ? '' : ' open') + '><summary>' + icon('info') + '<span>Cara membuat token (± 2 menit)</span>' + icon('chevronDown', 'chev') + '</summary><ol class="steps">' +
+      '<li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> (login dulu).</li>' +
+      '<li>Isi <em>Token name</em>, mis. <code>Studio HP</code>, dan pilih masa berlaku (mis. 1 tahun).</li>' +
+      '<li>Di <em>Repository access</em> pilih <b>Only select repositories</b> → <b>bawaulin-konten</b>.</li>' +
+      '<li>Di <em>Repository permissions</em> → <b>Contents</b>: <b>Read and write</b>. Izin lain biarkan.</li>' +
+      '<li>Ketuk <b>Generate token</b>, salin token <code>github_pat_…</code>, tempel di atas, lalu Simpan.</li></ol></details>';
+    if (!DEMO) {
+      h += '<a class="btn btn-ghost btn-block mt12" href="?demo=1">' + icon('flask') + 'Coba mode demo (data contoh)</a>';
     }
-
-    h += sectionTitle('Dipindah / gagal', '<span class="pill ' + (s.gagal.length ? 'pill-rev' : 'pill-muted') + '">' + s.gagal.length + '</span>');
-    if (!s.gagal.length) h += emptyHtml('✅', 'Tidak ada', '');
-    else h += '<div class="card"><div class="card-body"><ul class="bul">' + s.gagal.map(function (g) { return '<li>' + esc(g) + '</li>'; }).join('') + '</ul></div></div>';
-
-    if (s.gaya.length) {
-      h += sectionTitle('3 gaya terakhir');
-      h += '<div class="card"><div class="card-body"><div class="chips" style="margin-top:0">' + s.gaya.map(function (g) { return '<span class="chip">' + esc(g) + '</span>'; }).join('') + '</div></div></div>';
-    }
+    h += '<p class="footnote">Studio bawaulin · PWA statis, tanpa server</p>';
     return h;
   }
 
+  /* ===== Render ===== */
   function updateCounts() {
-    var c = { menunggu: waitingRows().length, terjadwal: scheduledRows().length, revisi: revisionRows().length };
+    var c = { review: waitingRows().length, jadwal: scheduledRows().length, revisi: revisionRows().length };
     Object.keys(c).forEach(function (k) {
       var el = $('[data-count="' + k + '"]');
+      if (!el) return;
       el.textContent = c[k];
       el.hidden = !state.posting || !c[k];
     });
@@ -1026,36 +1111,36 @@
     $$('.tab').forEach(function (t) {
       var on = t.getAttribute('data-tab') === state.tab;
       t.classList.toggle('active', on);
-      t.setAttribute('aria-current', on ? 'page' : 'false');
+      if (on) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current');
     });
     $('#demoBadge').hidden = !DEMO;
-    $('#updated').textContent = state.loading ? 'Memuat…' : state.loadedAt ? 'Diperbarui ' + MD.timeLabel(state.loadedAt) + ' WIB' : '';
-    if (!state.src) { view.innerHTML = ''; return; }
-    // simpan isi formulir revisi yang sedang diketik
+    $('#updated').textContent = state.loading ? 'Memuat…' : state.loadedAt ? 'Diperbarui ' + MD.timeLabel(state.loadedAt) + ' WIB' : (state.src ? '' : 'Belum tersambung');
+    // simpan isian yang sedang diketik
     var drafts = {};
-    $$('.card[data-no]').forEach(function (c) {
+    $$('.vcard[data-no]').forEach(function (c) {
       var f = c.querySelector('.rev-form');
       if (f && !f.hidden) drafts[c.getAttribute('data-no')] = f.note.value;
     });
+    var tok = $('#tokenInput') ? $('#tokenInput').value : '';
     var html;
-    if (state.error && !state.posting) html = errorHtml();
+    if (state.tab === 'akun') html = renderAkun();
+    else if (!state.src) html = noTokenHtml();
+    else if (state.error && !state.posting) html = errorHtml();
     else if (!state.posting) html = skeletonHtml();
-    else {
-      if (!state.posting.ok) html = '<div class="error-box"><h3>Tabel POSTING.md tidak dikenali</h3><div>Kolom "No" dan "Acc" tidak ditemukan.</div></div>';
-      else html = (state.error ? errorHtml() : '') + ({ menunggu: renderMenunggu, terjadwal: renderTerjadwal, revisi: renderRevisi, produksi: renderProduksi })[state.tab]();
-    }
-    // jangan render ulang tab yang sedang memutar video bila isinya sama
+    else if (!state.posting.ok) html = '<div class="notice notice-err">' + icon('alert') + '<div><b>Tabel POSTING.md tidak dikenali</b><div>Kolom "No" dan "Acc" tidak ditemukan.</div></div></div>';
+    else html = (state.error ? errorHtml() : '') + ({ review: renderReview, jadwal: renderJadwal, revisi: renderRevisi })[state.tab]();
     if (view.__html === html) { updateCounts(); return; }
     view.__html = html;
     view.innerHTML = html;
     Object.keys(drafts).forEach(function (no) {
-      var c = view.querySelector('.card[data-no="' + no + '"]');
-      if (!c) return;
+      var c = view.querySelector('.vcard[data-no="' + no + '"]');
+      if (!c || !c.querySelector('.rev-form')) return;
       openRevForm(c);
       var f = c.querySelector('.rev-form');
       f.note.value = drafts[no];
       syncRevForm(f);
     });
+    if (tok && $('#tokenInput')) $('#tokenInput').value = tok;
     updateCounts();
     observePosters(view);
   }
@@ -1071,73 +1156,52 @@
   }
 
   /* ===== Tab ===== */
+  function normTab(t) { t = LEGACY_TABS[t] || t; return TABS.indexOf(t) >= 0 ? t : 'review'; }
   function setTab(t, push) {
-    if (TABS.indexOf(t) < 0) t = 'menunggu';
+    t = normTab(t);
+    var changed = t !== state.tab;
     state.tab = t;
     store.set(TAB_KEY, t);
     if (push !== false && location.hash !== '#' + t) history.replaceState(null, '', location.pathname + location.search + '#' + t);
     render();
-    window.scrollTo(0, 0);
+    if (changed) window.scrollTo(0, 0);
   }
 
-  /* ===== Pengaturan / token ===== */
-  function showSettings() {
-    var el = $('#settings');
-    var has = !!store.get(TOKEN_KEY);
-    el.innerHTML = '<div class="settings-inner">' +
-      '<div class="head"><h1>Pengaturan</h1>' + ((has || DEMO) ? '<button class="icon-btn" type="button" data-act="close-settings" aria-label="Tutup">✕</button>' : '') + '</div>' +
-      '<p class="muted">Studio membaca dan menulis data langsung ke repo privat <code>' + CFG.owner + '/' + CFG.repo + '</code> memakai token GitHub milikmu. Token hanya disimpan di HP ini.</p>' +
-      (DEMO ? '<div class="card"><strong>Mode demo aktif</strong><p class="muted small">Data contoh, perubahan tidak disimpan ke mana pun.</p><a class="btn btn-ghost btn-block" href="./">Keluar dari demo</a></div>' : '') +
-      ttAccountCardHtml() +
-      '<form class="card" id="tokenForm" autocomplete="off">' +
-      '<label for="tokenInput"><strong>Token GitHub</strong></label>' +
-      '<div class="field-row"><input id="tokenInput" type="password" inputmode="text" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="' + (has ? 'Token tersimpan — tempel untuk mengganti' : 'github_pat_…') + '">' +
-      '<button class="btn btn-ghost btn-sm" type="button" data-act="toggle-token">Lihat</button></div>' +
-      '<div class="stack"><button class="btn btn-primary btn-block" type="submit">Simpan & periksa</button></div>' +
-      '<div id="tokenMsg" class="form-msg" role="status"></div></form>' +
-      '<div class="card"><strong>Cara membuat token (± 2 menit)</strong><ol>' +
-      '<li>Buka <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com/settings/personal-access-tokens/new</a> (login dulu).</li>' +
-      '<li>Isi <em>Token name</em>, mis. <code>Studio HP</code>, dan pilih masa berlaku (mis. 1 tahun).</li>' +
-      '<li>Di <em>Repository access</em> pilih <strong>Only select repositories</strong> → <strong>bawaulin-konten</strong>.</li>' +
-      '<li>Di <em>Repository permissions</em> → <strong>Contents</strong>: <strong>Read and write</strong>. Izin lain biarkan.</li>' +
-      '<li>Ketuk <strong>Generate token</strong>, salin token <code>github_pat_…</code>, tempel di atas, lalu Simpan.</li>' +
-      '</ol></div>' +
-      (has ? '<div class="card"><strong>Keluar</strong><p class="muted small">Menghapus token dari HP ini. Data di GitHub tidak berubah.</p><button class="btn btn-danger btn-block" type="button" data-act="logout">Keluar</button></div>' : '') +
-      (!DEMO ? '<div class="card"><strong>Belum punya token?</strong><p class="muted small">Coba tampilan dengan data contoh.</p><a class="btn btn-ghost btn-block" href="?demo=1">Buka mode demo</a></div>' : '') +
-      '<p class="muted small" style="text-align:center;margin-top:18px">Studio bawaulin · PWA statis, tanpa server</p></div>';
-    el.hidden = false;
-    document.body.style.overflow = 'hidden';
-  }
-  function hideSettings() {
-    $('#settings').hidden = true;
-    $('#settings').innerHTML = '';
-    document.body.style.overflow = '';
-  }
-
+  /* ===== Token ===== */
   function saveToken(tok) {
     var msg = $('#tokenMsg');
     tok = String(tok || '').trim();
     if (!tok) { msg.className = 'form-msg err'; msg.textContent = 'Tempel token dulu.'; return; }
     if (/\s/.test(tok)) { msg.className = 'form-msg err'; msg.textContent = 'Token tidak boleh berisi spasi.'; return; }
-    msg.className = 'form-msg'; msg.textContent = 'Memeriksa token…';
+    msg.className = 'form-msg'; msg.innerHTML = '<i class="spinner" aria-hidden="true"></i>Memeriksa token…';
     var src = new GitHubSource(tok);
     src.getText(CFG.posting).then(function (r) {
-      if (!store.set(TOKEN_KEY, tok)) {
-        msg.className = 'form-msg err';
-        msg.textContent = 'Token benar, tetapi browser menolak menyimpan (mode privat?). Token hanya dipakai sampai halaman ditutup.';
-      }
+      var saved = store.set(TOKEN_KEY, tok);
+      if (DEMO) { location.href = './'; return; }
       state.src = src;
       state.posting = MD.parsePosting(r.text);
       state.postingText = r.text; state.postingSha = r.sha;
       state.error = null;
-      if (DEMO) { location.href = './'; return; }
-      hideSettings();
-      toast('Token tersimpan. Selamat datang di Studio!', 'ok');
+      toast(saved ? 'Token tersimpan. Selamat datang di Studio!' : 'Token benar, tetapi browser menolak menyimpannya (mode privat?). Token hanya dipakai sampai halaman ditutup.', saved ? 'ok' : 'err');
+      $('#tokenInput').value = '';
+      setTab('review');
       load();
     }, function (e) {
       msg.className = 'form-msg err';
       msg.textContent = e.message || String(e);
     });
+  }
+
+  function confirmTap(t, label, fn) {
+    if (t.getAttribute('data-confirm') === '1') { fn(); return; }
+    var orig = t.innerHTML;
+    t.setAttribute('data-confirm', '1');
+    t.textContent = label;
+    t.classList.add('is-confirm');
+    setTimeout(function () {
+      if (!t.isConnected || t.getAttribute('data-confirm') !== '1') return;
+      t.removeAttribute('data-confirm'); t.innerHTML = orig; t.classList.remove('is-confirm');
+    }, 4000);
   }
 
   /* ===== Event ===== */
@@ -1151,10 +1215,11 @@
     switch (act) {
       case 'play': playInto(t.closest('.media')); break;
       case 'modal': {
-        var row = state.posting.rows.filter(function (r) { return r.no === no; })[0];
+        var row = findRow(no);
         if (row) openModal(row);
         break;
       }
+      case 'goto': setTab(t.getAttribute('data-tab')); break;
       case 'acc': doAction(no, 'acc'); break;
       case 'open-rev': openRevForm(card).note.focus(); break;
       case 'cancel-rev': {
@@ -1163,16 +1228,7 @@
         card.querySelector('[data-role="main-actions"]').hidden = false;
         break;
       }
-      case 'unacc':
-        if (t.getAttribute('data-confirm') === '1') { doAction(no, 'unacc'); break; }
-        t.setAttribute('data-confirm', '1');
-        t.textContent = 'Ketuk lagi untuk batalkan';
-        t.classList.add('btn-danger');
-        setTimeout(function () {
-          if (!t.isConnected) return;
-          t.removeAttribute('data-confirm'); t.textContent = 'Batalkan acc'; t.classList.remove('btn-danger');
-        }, 4000);
-        break;
+      case 'unacc': confirmTap(t, 'Ketuk lagi untuk batalkan', function () { doAction(no, 'unacc'); }); break;
       case 'copy': {
         var txt = t.closest('details').querySelector('.caption-text').textContent;
         (navigator.clipboard ? navigator.clipboard.writeText(txt) : Promise.reject()).then(function () { toast('Caption disalin', 'ok'); }, function () { toast('Tidak bisa menyalin otomatis — tekan lama teksnya.', 'err'); });
@@ -1185,54 +1241,45 @@
       case 'tt-close': closeTikTok(); break;
       case 'tt-account':
         closeTikTok();
-        showSettings();
-        (function () { var card = $('#ttAccountCard'); if (card) { card.scrollIntoView({ block: 'start' }); card.classList.add('flash'); } })();
+        setTab('akun');
+        (function () { var c = $('#ttAccountCard'); if (c) { c.scrollIntoView({ block: 'start' }); c.classList.add('flash'); } })();
         break;
-      case 'tt-cancel':
-        if (t.getAttribute('data-confirm') === '1') { ttCancel(no); break; }
-        t.setAttribute('data-confirm', '1');
-        t.textContent = 'Ketuk lagi untuk batalkan';
-        t.classList.add('btn-danger');
-        setTimeout(function () {
-          if (!t.isConnected) return;
-          t.removeAttribute('data-confirm'); t.textContent = 'Batalkan'; t.classList.remove('btn-danger');
-        }, 4000);
-        break;
+      case 'tt-cancel': confirmTap(t, 'Ketuk lagi untuk batalkan', function () { ttCancel(no); }); break;
       case 'reload': load({ fresh: true }); break;
-      case 'settings': showSettings(); break;
-      case 'close-settings': hideSettings(); break;
       case 'toggle-token': {
         var inp = $('#tokenInput');
         inp.type = inp.type === 'password' ? 'text' : 'password';
         t.textContent = inp.type === 'password' ? 'Lihat' : 'Sembunyi';
+        t.setAttribute('aria-pressed', inp.type === 'text' ? 'true' : 'false');
         break;
       }
       case 'logout':
-        store.del(TOKEN_KEY);
-        state.src = null; state.posting = null; state.status = null; state.error = null;
-        Object.keys(blobCache).forEach(function (k) { blobCache[k].then(function (u) { URL.revokeObjectURL(u); }, function () {}); delete blobCache[k]; });
-        $$('.view').forEach(function (v) { v.innerHTML = ''; v.__html = ''; });
-        toast('Token dihapus dari HP ini.', 'ok');
-        showSettings();
+        confirmTap(t, 'Ketuk lagi untuk keluar', function () {
+          store.del(TOKEN_KEY);
+          state.src = null; state.posting = null; state.status = null; state.error = null; state.loadedAt = null;
+          state.tt = { loaded: false, creator: null, creatorError: null, list: [], sha: undefined, error: null };
+          Object.keys(blobCache).forEach(function (k) { blobCache[k].then(function (u) { URL.revokeObjectURL(u); }, function () {}); delete blobCache[k]; });
+          $$('.view').forEach(function (v) { v.innerHTML = ''; v.__html = ''; });
+          toast('Token dihapus dari HP ini.', 'ok');
+          render();
+        });
         break;
     }
   });
 
   document.addEventListener('toggle', function (ev) {
     var d = ev.target;
-    if (d.matches && d.matches('details.caption[data-caption]') && d.open) loadCaption(d);
+    if (d.matches && d.matches('details[data-caption]') && d.open) loadCaption(d);
   }, true);
 
   document.addEventListener('input', function (ev) {
     var f = ev.target.closest && ev.target.closest('.rev-form');
     if (f) syncRevForm(f);
+    if (ev.target.id === 'ttCaption') ttValidate();
   });
   document.addEventListener('change', function (ev) {
     var f = ev.target.closest && ev.target.closest('#ttForm');
     if (f) { f.setAttribute('data-touched', '1'); ttValidate(); }
-  });
-  document.addEventListener('input', function (ev) {
-    if (ev.target.id === 'ttCaption') ttValidate();
   });
 
   document.addEventListener('submit', function (ev) {
@@ -1250,10 +1297,9 @@
   });
 
   $('#btnRefresh').addEventListener('click', function () {
-    if (!state.src) { showSettings(); return; }
+    if (!state.src) { setTab('akun'); return; }
     load({ fresh: true });
   });
-  $('#btnSettings').addEventListener('click', showSettings);
   $('#modalClose').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeModal(); });
   document.addEventListener('keydown', function (e) {
@@ -1262,15 +1308,15 @@
     else if (!$('#sheet').hidden) closeTikTok();
   });
   window.addEventListener('hashchange', function () {
-    var h = location.hash.replace('#', '');
-    if (TABS.indexOf(h) >= 0 && h !== state.tab) setTab(h, false);
+    var h = normTab(location.hash.replace('#', ''));
+    if (h !== state.tab) setTab(h, false);
   });
 
   /* Tarik ke bawah untuk muat ulang */
   (function () {
     var startY = null, dy = 0, ptr = $('#ptr'), txt = $('#ptrText');
     window.addEventListener('touchstart', function (e) {
-      if (window.scrollY > 0 || !$('#settings').hidden || !$('#modal').hidden || !$('#sheet').hidden || e.touches.length !== 1) { startY = null; return; }
+      if (window.scrollY > 0 || !$('#modal').hidden || !$('#sheet').hidden || e.touches.length !== 1 || !state.src) { startY = null; return; }
       startY = e.touches[0].clientY; dy = 0;
     }, { passive: true });
     window.addEventListener('touchmove', function (e) {
@@ -1294,20 +1340,21 @@
     });
   })();
 
-  // Muat ulang ringan saat aplikasi kembali dibuka (304 bila tidak berubah)
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && state.src && state.loadedAt && now() - state.loadedAt > 60000) load();
   });
 
   /* ===== Mulai ===== */
-  var initial = location.hash.replace('#', '') || store.get(TAB_KEY) || 'menunggu';
-  state.tab = TABS.indexOf(initial) >= 0 ? initial : 'menunggu';
-  if (initSource()) { render(); load(); } else { render(); showSettings(); }
+  var hasSrc = initSource();
+  var initial = location.hash.replace('#', '') || store.get(TAB_KEY) || 'review';
+  state.tab = hasSrc ? normTab(initial) : 'akun';
+  if (!hasSrc) history.replaceState(null, '', location.pathname + location.search + '#akun');
+  render();
+  if (hasSrc) load();
 
   if ('serviceWorker' in navigator && !params.has('nosw') && location.protocol === 'https:') {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ }); });
   }
 
-  // Untuk pengujian otomatis
   window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load };
 })();

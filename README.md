@@ -28,17 +28,23 @@ Tombol **Keluar** di Pengaturan menghapus token dari HP.
 - **iPhone (Safari):** tombol Bagikan → **Tambah ke Layar Utama**.
 
 ## Cara kerja
-| Tab | Isi |
+Navigasi bawah: **Review · Jadwal · Revisi · Akun**.
+
+| Layar | Isi |
 |---|---|
-| Menunggu acc | Video ⏳: poster, putar (video baru diunduh saat diketuk), caption, **✅ Acc** / **✏️ Revisi** (catatan wajib). |
-| Terjadwal | Video ✅ belum tayang dengan perkiraan slot 11.22 & 19.22 WIB, tombol **Batalkan acc**; daftar sudah tayang + views. |
+| Review (beranda) | Kartu video ⏳: poster besar, putar (video baru diunduh saat diketuk), caption, **Acc** / **Revisi** (catatan wajib). Setelah di-acc, kartu menampilkan tombol **Posting ke TikTok**. Di bawahnya kartu **Status produksi** (sesi berikutnya Sen–Jum 01.05 & 06.05 WIB, antrean, terakhir selesai, gagal/dipindah). |
+| Jadwal | Antrean Instagram ✅ dengan perkiraan slot 11.22 & 19.22 WIB (+ Batalkan acc, status TikTok), bagian TikTok (diminta + riwayat), daftar sudah tayang (tautan IG, views, status TikTok). |
 | Revisi | Video ❌ beserta catatannya; riwayat "revisi selesai". |
-| TikTok (panel) | Tombol **Posting ke TikTok** pada video ✅ (Menunggu acc setelah di-acc, dan Terjadwal): akun kreator dari `produksi/tiktok-creator.json`, caption bisa diedit (maks. 2200), privasi wajib dipilih, izin Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan TikTok. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"); diposting otomatis pada jadwal berikutnya. |
-| Produksi | Ringkasan STATUS.md, antrean, gagal/dipindah, sesi berikutnya (Sen–Jum 01.05 & 06.05 WIB). |
+| Akun | Kartu Akun TikTok (Hubungkan / ganti lewat Composio), token GitHub (simpan/keluar), panduan token, mode demo. |
+| Panel TikTok | Lembar bawah sesuai pedoman UX Content Posting API: akun kreator, caption bisa diedit (maks. 2200), privasi wajib tanpa default, Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"). |
 
 Acc/revisi mengubah satu baris `POSTING.md` lewat GitHub API (commit "Studio: acc #15" / "Studio: revisi #15");
 bila berkas berubah bersamaan (409), aplikasi mengambil ulang dan mencoba sekali lagi.
-Tarik layar ke bawah atau ketuk ikon ⟳ untuk muat ulang. `sw.js` hanya meng-cache cangkang aplikasi.
+Tarik layar ke bawah atau ketuk ikon muat ulang. `sw.js` hanya meng-cache cangkang aplikasi (termasuk font).
+
+Desain: gaya Dark Mode (OLED) dengan warna merek, font Plus Jakarta Sans (self-host, lisensi OFL di `fonts/OFL.txt`),
+ikon SVG bergaya Lucide, target sentuh ≥ 44 px, kontras AA, mendukung `prefers-reduced-motion`.
+Screenshot sebelum rombak ada di `docs/screenshots/sebelum/`.
 
 ## Pengembangan
 ```sh
@@ -49,4 +55,4 @@ python3 tools/make_icons.py      # buat ulang ikon
 tools/make_demo_media.sh         # buat ulang video demo (ffmpeg)
 ```
 
-![Menunggu acc](docs/screenshots/menunggu-acc.png)
+![Review](docs/screenshots/review.png)
