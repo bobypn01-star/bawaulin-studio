@@ -1,0 +1,7 @@
+1
+00:00:00,300 --> 00:00:02,000
+Rekap trip otomatis
+
+2
+00:00:02,000 --> 00:00:03,900
+Coba di bawaulin.cash
