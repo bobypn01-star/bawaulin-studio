@@ -1,0 +1,50 @@
+[
+  {
+    "nomor": 10,
+    "judul": "Catat patungan sekali ketuk",
+    "caption": "Satu ketuk, patungan tercatat.",
+    "privacy_level": "SELF_ONLY",
+    "izinkan_komentar": true,
+    "izinkan_duet": false,
+    "izinkan_stitch": false,
+    "brand_organic": false,
+    "branded_content": false,
+    "status": "gagal",
+    "diminta": "2026-11-30T20:01:00+07:00",
+    "selesai": "2026-12-01T11:22:00+07:00",
+    "publish_id": "",
+    "pesan": "spam_risk_too_many_posts: batas posting harian tercapai"
+  },
+  {
+    "nomor": 11,
+    "judul": "Siapa yang belum bayar?",
+    "caption": "Lihat siapa yang belum bayar tanpa harus nagih di grup.",
+    "privacy_level": "PUBLIC_TO_EVERYONE",
+    "izinkan_komentar": true,
+    "izinkan_duet": true,
+    "izinkan_stitch": false,
+    "brand_organic": true,
+    "branded_content": false,
+    "status": "tayang",
+    "diminta": "2026-12-02T08:10:00+07:00",
+    "selesai": "2026-12-02T11:22:00+07:00",
+    "publish_id": "v_pub_demo_0011",
+    "pesan": ""
+  },
+  {
+    "nomor": 12,
+    "judul": "Liburan tetap hemat",
+    "caption": "Liburan seru, dompet tetap aman.",
+    "privacy_level": "PUBLIC_TO_EVERYONE",
+    "izinkan_komentar": true,
+    "izinkan_duet": false,
+    "izinkan_stitch": false,
+    "brand_organic": false,
+    "branded_content": false,
+    "status": "diminta",
+    "diminta": "2026-12-03T07:40:00+07:00",
+    "selesai": null,
+    "publish_id": null,
+    "pesan": ""
+  }
+]

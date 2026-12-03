@@ -33,6 +33,7 @@ Tombol **Keluar** di Pengaturan menghapus token dari HP.
 | Menunggu acc | Video ⏳: poster, putar (video baru diunduh saat diketuk), caption, **✅ Acc** / **✏️ Revisi** (catatan wajib). |
 | Terjadwal | Video ✅ belum tayang dengan perkiraan slot 11.22 & 19.22 WIB, tombol **Batalkan acc**; daftar sudah tayang + views. |
 | Revisi | Video ❌ beserta catatannya; riwayat "revisi selesai". |
+| TikTok (panel) | Tombol **Posting ke TikTok** pada video ✅ (Menunggu acc setelah di-acc, dan Terjadwal): akun kreator dari `produksi/tiktok-creator.json`, caption bisa diedit (maks. 2200), privasi wajib dipilih, izin Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan TikTok. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"); diposting otomatis pada jadwal berikutnya. |
 | Produksi | Ringkasan STATUS.md, antrean, gagal/dipindah, sesi berikutnya (Sen–Jum 01.05 & 06.05 WIB). |
 
 Acc/revisi mengubah satu baris `POSTING.md` lewat GitHub API (commit "Studio: acc #15" / "Studio: revisi #15");

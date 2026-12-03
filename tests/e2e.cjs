@@ -78,7 +78,9 @@ async function demoTests(browser) {
 
   // acc #15
   await page.click('.card[data-no="15"] [data-act="acc"]');
-  await page.waitForSelector('.card[data-no="15"]', { state: 'detached' });
+  // kartu tetap tampil sebagai "✅ Acc" dengan tombol TikTok
+  await page.waitForSelector('.card[data-no="15"] [data-act="tt-open"]');
+  assert.strictEqual(await page.locator('[data-count="menunggu"]').isVisible(), false);
   text = await page.evaluate(() => window.__studio.state.src.files['produksi/POSTING.md'].text);
   assert.strictEqual(line(text, 15), '| 15 | Mulai trip pertama | [mp4](https://github.com/bobypn01-star/bawaulin-konten/blob/hasil/2026-12-03/15-mulai-trip-pertama.mp4) | [caption](caption/15-mulai-trip-pertama.md) | ✅ |  |  |');
   const commits = await page.evaluate(() => window.__studio.state.src.commits.map((c) => c.message));
@@ -89,6 +91,73 @@ async function demoTests(browser) {
   assert.strictEqual(orig.length, now.length);
   assert.deepStrictEqual(orig.map((l, i) => (l === now[i] ? null : i)).filter((x) => x != null).length, 2);
 
+  // ===== Panel TikTok (#15) =====
+  await page.click('.card[data-no="15"] [data-act="tt-open"]');
+  await page.waitForSelector('#ttForm');
+  const sub = page.locator('#ttSubmit');
+  assert.ok(/bawaulin \(demo\)/.test(await page.locator('.tt-account').textContent()));
+  assert.ok(/@bawaulin\.cash/.test(await page.locator('.tt-account').textContent()));
+  await page.waitForFunction(() => !document.querySelector('#ttCaption').disabled);
+  const cap = await page.inputValue('#ttCaption');
+  assert.ok(cap.startsWith('Mau jalan-jalan bareng teman?') && !/Catatan produksi/.test(cap), 'caption default bagian TikTok: ' + cap);
+  assert.strictEqual(await page.locator('#ttCount').textContent(), String(cap.length));
+  assert.strictEqual(await page.locator('input[name="privacy"]:checked').count(), 0, 'tidak ada privasi default');
+  assert.strictEqual(await sub.isDisabled(), true, 'tombol mati sebelum privasi dipilih');
+  assert.ok(await page.locator('.hint', { hasText: 'belum lolos audit' }).isVisible());
+  for (const n of ['komentar', 'duet', 'stitch', 'komersial']) assert.strictEqual(await page.locator(`#ttForm input[name="${n}"]`).isChecked(), false);
+  assert.strictEqual(await page.locator('#ttForm input[name="stitch"]').isDisabled(), true, 'stitch nonaktif dari akun');
+  await page.waitForTimeout(500); // tunggu animasi lembar bawah
+  await page.screenshot({ path: path.join(SHOTS, 'tiktok-panel.png') });
+  // pilih "Hanya saya", lalu konten komersial
+  await page.click('.radio-row:has(input[value="SELF_ONLY"])');
+  assert.strictEqual(await sub.isDisabled(), false);
+  await page.click('.switch-row:has(input[name="komersial"])');
+  assert.strictEqual(await sub.isDisabled(), true, 'komersial tanpa pilihan -> mati');
+  assert.ok(/minimal satu/.test(await page.locator('#ttErr').textContent()));
+  await page.click('.check-row:has(input[name="organic"])');
+  assert.strictEqual(await sub.isDisabled(), false);
+  assert.ok(/Dipromosikan/.test(await page.locator('#ttBcLabel').textContent()));
+  assert.ok(!/Kebijakan Konten Bermerek/.test(await page.locator('#ttConsent').textContent()));
+  await page.click('.check-row:has(input[name="branded"])');
+  assert.ok(/Kemitraan berbayar/.test(await page.locator('#ttBcLabel').textContent()));
+  assert.ok(/Kebijakan Konten Bermerek/.test(await page.locator('#ttConsent').textContent()));
+  assert.strictEqual(await sub.isDisabled(), true, 'konten bermerek + Hanya saya -> mati');
+  assert.ok(/Hanya saya/.test(await page.locator('#ttErr').textContent()));
+  assert.strictEqual(await page.locator('input[value="SELF_ONLY"]').isDisabled(), true);
+  await page.click('.radio-row:has(input[value="FOLLOWER_OF_CREATOR"])');
+  assert.strictEqual(await sub.isDisabled(), false);
+  await page.click('.switch-row:has(input[name="komentar"])');
+  await page.fill('#ttCaption', 'x'.repeat(2201));
+  assert.strictEqual(await sub.isDisabled(), true, 'caption > 2200 -> mati');
+  await page.fill('#ttCaption', 'Caption TikTok #15 ✨');
+  await page.$eval('.sheet-body', (b) => { b.scrollTop = document.querySelector('#ttForm fieldset').offsetTop - 60; });
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: path.join(SHOTS, 'tiktok-panel-isi.png'), animations: 'disabled' });
+  await sub.click();
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForFunction(() => /jadwal berikutnya \(11\.22 \/ 19\.22 WIB\)/.test(document.querySelector('#toast').textContent));
+  let tt = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/tiktok-antrean.json'].text));
+  const e15 = tt[tt.length - 1];
+  assert.deepStrictEqual({ ...e15, diminta: undefined }, {
+    nomor: 15, judul: 'Mulai trip pertama', caption: 'Caption TikTok #15 ✨', privacy_level: 'FOLLOWER_OF_CREATOR',
+    izinkan_komentar: true, izinkan_duet: false, izinkan_stitch: false, brand_organic: true, branded_content: true,
+    status: 'diminta', diminta: undefined, selesai: null, publish_id: null, pesan: ''
+  });
+  assert.strictEqual(e15.diminta, '2026-12-03T10:00:00+07:00');
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: TikTok #15');
+  await page.waitForSelector('.card[data-no="15"] .tt-diminta');
+  assert.ok(/Diminta — jadwal berikutnya Hari ini 11\.22 WIB/.test(await page.locator('.card[data-no="15"] .tt-status').textContent()));
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.evaluate(() => { const el = document.querySelector('.card[data-no="15"] .tt-status'); window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 120); });
+  await page.screenshot({ path: path.join(SHOTS, 'tiktok-status.png') });
+  // batalkan (dua ketukan)
+  await page.click('.card[data-no="15"] [data-act="tt-cancel"]');
+  await page.click('.card[data-no="15"] [data-act="tt-cancel"]');
+  await page.waitForSelector('.card[data-no="15"] [data-act="tt-open"]');
+  tt = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/tiktok-antrean.json'].text));
+  assert.strictEqual(tt[tt.length - 1].status, 'dibatalkan');
+  assert.strictEqual(tt.length, 4);
+
   // kembalikan state demo agar screenshot rapi: muat ulang halaman
   await page.goto(BASE + '?demo=1&r=2#terjadwal');
   await page.waitForSelector('.item[data-no="12"] .thumb img');
@@ -96,6 +165,13 @@ async function demoTests(browser) {
   assert.ok(/Hari ini · 11\.22 WIB/.test(slotTxt), 'slot pertama: ' + slotTxt);
   assert.ok(/Hari ini · 19\.22 WIB/.test(await page.locator('.item[data-no="13"] .slot').textContent()));
   await page.screenshot({ path: path.join(SHOTS, 'terjadwal.png') });
+  // status TikTok pada Terjadwal & bagian TikTok
+  assert.ok(/TikTok: Diminta/.test(await page.locator('.item[data-no="12"]:not(.tt-item) .tt-status').textContent()));
+  assert.strictEqual(await page.locator('.item[data-no="13"] [data-act="tt-open"]').count(), 1);
+  assert.strictEqual(await page.locator('.tt-item').count(), 1);
+  assert.strictEqual(await page.locator('.tt-hist').count(), 2);
+  await page.locator('.tt-item').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: path.join(SHOTS, 'terjadwal-tiktok.png') });
   // batalkan acc butuh dua ketukan
   await page.click('.item[data-no="13"] [data-act="unacc"]');
   assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.length), 0);
@@ -148,7 +224,9 @@ async function tokenTests(browser) {
   // mock GitHub API
   const files = {
     'produksi/POSTING.md': { text: fs.readFileSync(path.join(ROOT, 'demo/produksi/POSTING.md'), 'utf8'), sha: 'sha1' },
-    'produksi/STATUS.md': { text: fs.readFileSync(path.join(ROOT, 'demo/produksi/STATUS.md'), 'utf8'), sha: 'st1' }
+    'produksi/STATUS.md': { text: fs.readFileSync(path.join(ROOT, 'demo/produksi/STATUS.md'), 'utf8'), sha: 'st1' },
+    'produksi/tiktok-creator.json': { text: fs.readFileSync(path.join(ROOT, 'demo/produksi/tiktok-creator.json'), 'utf8'), sha: 'tc1' },
+    'produksi/tiktok-antrean.json': { text: fs.readFileSync(path.join(ROOT, 'demo/produksi/tiktok-antrean.json'), 'utf8'), sha: 'ta1' }
   };
   const log = [];
   let putCount = 0;
@@ -180,7 +258,7 @@ async function tokenTests(browser) {
       const body = JSON.parse(req.postData());
       const f = files[p];
       putCount++;
-      if (putCount === 1) {
+      if (putCount === 1 && p === 'produksi/POSTING.md') {
         // seseorang (sesi otomatis) mengubah berkas lebih dulu -> 409
         f.text = f.text.replace(/^\| 12 (.*)\| ✅ \| *\| *\|$/m, '| 12 $1| ✅ | 2026-12-03 11.22 WIB · [lihat](https://www.instagram.com/p/X12/) |  |');
         f.sha = 'sha2';
@@ -213,13 +291,27 @@ async function tokenTests(browser) {
 
   // acc #15 dengan konflik 409 lalu coba ulang
   await page.click('.card[data-no="15"] [data-act="acc"]');
-  await page.waitForSelector('.card[data-no="15"]', { state: 'detached' });
+  await page.waitForSelector('.card[data-no="15"] [data-act="tt-open"]');
   await page.waitForFunction(() => /disetujui/.test(document.querySelector('#toast').textContent));
   const final = files['produksi/POSTING.md'];
   assert.strictEqual(putCount, 2);
   assert.strictEqual(final.lastMessage, 'Studio: acc #15');
   assert.ok(/\| ✅ \|  \|  \|$/.test(line(final.text, 15)), line(final.text, 15));
   assert.ok(/instagram\.com\/p\/X12/.test(line(final.text, 12)), 'perubahan pihak lain tetap ada');
+
+  // TikTok via API (#15 baru di-acc)
+  await page.click('.card[data-no="15"] [data-act="tt-open"]');
+  await page.waitForFunction(() => !document.querySelector('#ttCaption').disabled);
+  await page.click('.radio-row:has(input[value="PUBLIC_TO_EVERYONE"])');
+  await page.click('#ttSubmit');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  const ta = files['produksi/tiktok-antrean.json'];
+  assert.strictEqual(ta.lastMessage, 'Studio: TikTok #15');
+  const arr = JSON.parse(ta.text);
+  assert.strictEqual(arr.length, 4);
+  assert.strictEqual(arr[3].nomor, 15);
+  assert.strictEqual(arr[3].privacy_level, 'PUBLIC_TO_EVERYONE');
+  assert.strictEqual(arr[3].status, 'diminta');
 
   // revisi via API
   await page.click('.card[data-no="16"] [data-act="open-rev"]');

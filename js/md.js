@@ -436,12 +436,54 @@
     return past ? txt + ' lalu' : 'dalam ' + txt;
   }
 
+  /* Ambil bagian caption untuk platform tertentu (mis. "Instagram Reels / TikTok").
+     Mendukung judul markdown (## ...) maupun label tebal (**...**). Bila tidak ada, seluruh teks. */
+  function captionSection(text, re) {
+    re = re || /tiktok/i;
+    var lines = splitLines(text), start = -1, level = 7, bold = false;
+    for (var i = 0; i < lines.length; i++) {
+      var h = /^\s{0,3}(#{1,6})\s+(.*?)\s*#*\s*$/.exec(lines[i]);
+      if (h && re.test(h[2])) { start = i + 1; level = h[1].length; break; }
+      var b = /^\s*\*\*([^*]+)\*\*\s*:?\s*$/.exec(lines[i]);
+      if (b && re.test(b[1])) { start = i + 1; bold = true; break; }
+    }
+    if (start < 0) {
+      // buang judul level-1 di awal (mis. "# 15 — Judul")
+      return String(text || '').replace(/^\s*#\s+[^\n]*\n/, '').trim();
+    }
+    var out = [];
+    for (var j = start; j < lines.length; j++) {
+      var hh = /^\s{0,3}(#{1,6})\s+/.exec(lines[j]);
+      if (hh && (bold || hh[1].length <= level)) break;
+      if (bold && /^\s*\*\*[^*]+\*\*\s*:?\s*$/.test(lines[j])) break;
+      if (/^\s*(---|\*\*\*)\s*$/.test(lines[j])) break;
+      out.push(lines[j]);
+    }
+    return out.join('\n').trim();
+  }
+
+  /* "0:22" / "1:05" / "22 dtk" / "22s" -> detik */
+  function parseDuration(s) {
+    s = String(s || '').trim();
+    var m = /^(\d+):(\d{1,2})(?::(\d{1,2}))?$/.exec(s);
+    if (m) return m[3] != null ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : (+m[1]) * 60 + (+m[2]);
+    m = /(\d+(?:[.,]\d+)?)\s*(?:s|dtk|detik|sec)/i.exec(s);
+    if (m) return parseFloat(m[1].replace(',', '.'));
+    return null;
+  }
+
+  /* Tanggal ISO dengan zona WIB, mis. 2026-12-03T10:00:00+07:00 */
+  function isoWib(date) {
+    var a = wib(date), d = new Date(date.getTime() + TZ_OFFSET_H * 3600000);
+    return a.y + '-' + pad(a.m + 1) + '-' + pad(a.d) + 'T' + pad(a.h) + ':' + pad(a.mi) + ':' + pad(d.getUTCSeconds()) + '+07:00';
+  }
+
   var api = {
     splitRow: splitRow, parseTables: parseTables, parsePosting: parsePosting, parseStatus: parseStatus,
     updatePostingRow: updatePostingRow, setAcc: setAcc, cleanNote: cleanNote,
     mediaPathFromUrl: mediaPathFromUrl, resolveRepoPath: resolveRepoPath, firstLink: firstLink, stripMd: stripMd,
     sections: sections, wib: wib, fromWib: fromWib, postingSlots: postingSlots, productionSessions: productionSessions,
-    dayLabel: dayLabel, timeLabel: timeLabel, dateLabel: dateLabel, relLabel: relLabel, pad: pad
+    dayLabel: dayLabel, captionSection: captionSection, parseDuration: parseDuration, isoWib: isoWib, timeLabel: timeLabel, dateLabel: dateLabel, relLabel: relLabel, pad: pad
   };
   root.StudioMD = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
