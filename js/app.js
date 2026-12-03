@@ -511,6 +511,29 @@
     if (isNaN(d.getTime())) return String(iso);
     return MD.dayLabel(d, now()) + ' ' + MD.timeLabel(d) + ' WIB';
   }
+  /* Perkiraan jam TikTok: maks. 1 entri "diminta" per slot (11.22 / 19.22 WIB),
+     urut dari `diminta` paling lama; entri ke-1 = slot berikutnya, ke-2 = slot sesudahnya, dst. */
+  function ttPendingOrdered() {
+    return (state.tt.list || []).map(function (e, i) { return { e: e, i: i }; })
+      .filter(function (x) { return x.e.status === 'diminta'; })
+      .sort(function (a, b) {
+        var ta = new Date(a.e.diminta).getTime(), tb = new Date(b.e.diminta).getTime();
+        ta = isNaN(ta) ? Infinity : ta; tb = isNaN(tb) ? Infinity : tb;
+        return ta - tb || a.i - b.i;
+      }).map(function (x) { return x.e; });
+  }
+  function ttSlotFor(entry) {
+    var pend = ttPendingOrdered();
+    var idx = pend.indexOf(entry);
+    if (idx < 0) return null;
+    return MD.postingSlots(now(), idx + 1)[idx];
+  }
+  function ttSlotLabel(entry) {
+    var d = ttSlotFor(entry);
+    if (!d) return '';
+    var w = MD.wib(d), rel = MD.dayLabel(d, now());
+    return 'Perkiraan: ' + HARI_PANJANG[w.dow] + ' ' + MD.timeLabel(d) + (/^(Hari ini|Besok)$/.test(rel) ? ' (' + rel.toLowerCase() + ')' : '');
+  }
   function nextSlotLabel() {
     var s = MD.postingSlots(now(), 1)[0];
     return MD.dayLabel(s, now()) + ' ' + MD.timeLabel(s) + ' WIB';
@@ -528,7 +551,7 @@
     var e = ttLatest(state.tt.list, row.no);
     var busy = state.busy['tt' + row.no];
     if (e && e.status === 'diminta') {
-      return '<div class="tt-status tt-diminta">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Diminta</b> — jadwal berikutnya ' + esc(nextSlotLabel()) +
+      return '<div class="tt-status tt-diminta">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Diminta</b> — ' + esc(ttSlotLabel(e)) + ' WIB' +
         '<div class="muted small">' + esc(privacyLabel(e.privacy_level)) + ' · diminta ' + esc(isoLabel(e.diminta)) + '</div>' +
         '<button class="btn btn-ghost btn-sm tt-cancel" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan') + '</button></div></div>';
     }
@@ -741,7 +764,8 @@
       list.push(entry);
     }, 'Studio: TikTok #' + no).then(function () {
       closeTikTok();
-      toast('Akan diposting otomatis pada jadwal berikutnya (11.22 / 19.22 WIB); status muncul di sini.' + (DEMO ? ' (demo)' : ''), 'ok');
+      var mine = ttLatest(state.tt.list, no);
+      toast('Akan diposting otomatis pada jadwal berikutnya (11.22 / 19.22 WIB); status muncul di sini.' + (mine ? ' ' + ttSlotLabel(mine) + ' WIB.' : '') + (DEMO ? ' (demo)' : ''), 'ok');
     }, function (e) {
       toast('Gagal mengirim ke antrean TikTok: ' + (e && e.message ? e.message : e), 'err');
       if ($('#ttForm')) $('#ttSubmit span').textContent = 'Posting ke TikTok';
@@ -1244,13 +1268,13 @@
 
   function renderTikTokSection() {
     var list = state.tt.list || [];
-    var pending = list.filter(function (e) { return e.status === 'diminta'; });
+    var pending = ttPendingOrdered();
     var hist = list.filter(function (e) { return e.status !== 'diminta'; }).slice().reverse().slice(0, 15);
     var h = sectionHead('TikTok', 'tiktok', countPill(pending.length + ' diminta', 'tt'));
     if (state.tt.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(state.tt.error) + '</div></div>';
     if (state.tt.creator) {
       h += '<p class="lead">Akun <b>' + esc(state.tt.creator.nickname || state.tt.creator.username) + '</b> @' + esc(state.tt.creator.username || '') +
-        ' · diposting otomatis pada jadwal berikutnya (' + esc(nextSlotLabel()) + ').</p>';
+        ' · satu video per slot 11.22 / 19.22 WIB, urut dari permintaan paling lama.</p>';
     } else if (state.tt.creatorError) {
       h += '<p class="lead">' + esc(state.tt.creatorError) + '</p>';
     }
@@ -1261,7 +1285,8 @@
         var no = Number(e.nomor), busy = state.busy['tt' + no];
         h += '<div class="item tt-item" data-no="' + no + '"><div class="item-main"><h3>' + esc(e.judul || ('Video #' + no)) + '</h3>' +
           '<div class="meta">' + badge('wait', 'Diminta', 'tiktok') + '<span>#' + no + ' · ' + esc(privacyLabel(e.privacy_level)) + '</span></div>' +
-          '<div class="muted small mt8">Diminta ' + esc(isoLabel(e.diminta)) + ' · jadwal berikutnya ' + esc(nextSlotLabel()) + '</div>' +
+          '<div class="slot mt8"><span>' + esc(ttSlotLabel(e)) + ' WIB</span></div>' +
+          '<div class="muted small">Diminta ' + esc(isoLabel(e.diminta)) + '</div>' +
           '<div class="item-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan') + '</button></div></div></div>';
       });
       h += '</div>';
@@ -1643,5 +1668,5 @@
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ }); });
   }
 
-  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load };
+  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render };
 })();

@@ -188,7 +188,9 @@ async function demoTests(browser) {
   assert.strictEqual(e15.diminta, '2026-12-03T10:00:00+07:00');
   assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: TikTok #15');
   await page.waitForSelector('.vcard[data-no="15"] .tt-diminta');
-  assert.ok(/Diminta — jadwal berikutnya Hari ini 11\.22 WIB/.test(await page.locator('.vcard[data-no="15"] .tt-status').textContent()));
+  // #12 diminta 07.40 lebih dulu -> slot 11.22; #15 -> slot sesudahnya 19.22
+  assert.ok(/Diminta — Perkiraan: Kamis 19\.22 \(hari ini\) WIB/.test(await page.locator('.vcard[data-no="15"] .tt-status').textContent()));
+  assert.ok(/Perkiraan: Kamis 19\.22/.test(await page.locator('#toast').textContent()));
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
   await page.evaluate(() => { const el = document.querySelector('.vcard[data-no="15"] .tt-status'); window.scrollBy(0, el.getBoundingClientRect().bottom - window.innerHeight + 120); });
   await shot(page, 'tiktok-status.png');
@@ -206,18 +208,48 @@ async function demoTests(browser) {
   assert.ok(/Hari ini · 11\.22 WIB/.test(await page.locator('.item.sched[data-no="12"] .slot').textContent()));
   assert.ok(/Hari ini · 19\.22 WIB/.test(await page.locator('.item.sched[data-no="13"] .slot').textContent()));
   await shot(page, 'jadwal.png');
-  assert.ok(/TikTok: Diminta/.test(await page.locator('.item.sched[data-no="12"] .tt-status').textContent()));
-  assert.strictEqual(await page.locator('.item.sched[data-no="13"] [data-act="tt-open"]').count(), 1);
-  assert.strictEqual(await page.locator('.tt-item').count(), 1);
-  assert.strictEqual(await page.locator('.tt-hist').count(), 2);
+  assert.ok(/TikTok: Diminta — Perkiraan: Kamis 11\.22 \(hari ini\) WIB/.test(await page.locator('.item.sched[data-no="12"] .tt-status').textContent()));
+  assert.ok(/Perkiraan: Kamis 11\.22/.test(await page.locator('.tt-item[data-no="12"] .slot').textContent()));
+  // gagal -> "Coba posting lagi" membuat entri baru di akhir antrean
+  await page.evaluate(() => {
+    const st = window.__studio.state;
+    const f = st.src.files['produksi/tiktok-antrean.json'];
+    const list = JSON.parse(f.text);
+    list.push({ nomor: 13, judul: 'Kas bareng teman kos', status: 'gagal', diminta: '2026-12-02T20:00:00+07:00', selesai: '2026-12-03T11:22:00+07:00', pesan: 'unaudited_client_can_only_post_to_private_accounts' });
+    list.push({ nomor: 9, judul: 'Bagi tagihan tanpa ribet', status: 'diminta', diminta: '2026-12-03T09:00:00+07:00' });
+    f.text = JSON.stringify(list, null, 2) + '\n';
+    st.tt.list = list;
+    window.__studio.render();
+  });
+  // #12 (07.40) -> Kamis 11.22, #9 (09.00) -> Kamis 19.22
+  assert.ok(/Perkiraan: Kamis 19\.22/.test(await page.locator('.tt-item[data-no="9"] .slot').textContent()));
+  assert.ok(/TikTok: Gagal/.test(await page.locator('.item.sched[data-no="13"] .tt-gagal').textContent()));
+  await page.click('.item.sched[data-no="13"] [data-act="tt-open"]');
+  await page.waitForFunction(() => !document.querySelector('#ttCaption').disabled);
+  await page.click('.radio-row:has(input[value="SELF_ONLY"])');
+  await page.click('#ttSubmit');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('.item.sched[data-no="13"] .tt-diminta');
+  assert.ok(/Perkiraan: Jumat 11\.22 \(besok\) WIB/.test(await page.locator('.item.sched[data-no="13"] .tt-status').textContent()), 'entri baru di akhir antrean');
+  const ttl = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/tiktok-antrean.json'].text));
+  assert.strictEqual(ttl[ttl.length - 1].nomor, 13);
+  assert.strictEqual(ttl[ttl.length - 1].status, 'diminta');
+  assert.strictEqual(ttl.filter((e) => e.nomor === 13 && e.status === 'gagal').length, 1, 'entri gagal lama tetap tercatat');
+  const order = await page.$$eval('.tt-item .slot', (els) => els.map((e) => e.textContent.trim()));
+  assert.deepStrictEqual(order, ['Perkiraan: Kamis 11.22 (hari ini) WIB', 'Perkiraan: Kamis 19.22 (hari ini) WIB', 'Perkiraan: Jumat 11.22 (besok) WIB']);
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  assert.strictEqual(await page.locator('.item.sched[data-no="13"] [data-act="tt-open"]').count(), 0);
+  assert.strictEqual(await page.locator('.tt-item').count(), 3);
+  assert.strictEqual(await page.locator('.tt-hist').count(), 3);
   assert.ok(/TikTok tayang/.test(await page.locator('.item.posted', { hasText: 'Siapa yang belum bayar?' }).textContent()), 'status TikTok di riwayat tayang');
-  await page.locator('.tt-item').scrollIntoViewIfNeeded();
+  await page.locator('.tt-item').first().scrollIntoViewIfNeeded();
   await shot(page, 'jadwal-tiktok.png');
   await page.locator('.item.posted').first().scrollIntoViewIfNeeded();
   await shot(page, 'jadwal-tayang.png');
   // batalkan acc butuh dua ketukan
+  const nCommits = await page.evaluate(() => window.__studio.state.src.commits.length);
   await page.click('.item.sched[data-no="13"] [data-act="unacc"]');
-  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.length), 0);
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.length), nCommits);
   await page.click('.item.sched[data-no="13"] [data-act="unacc"]');
   await page.waitForSelector('.item.sched[data-no="13"]', { state: 'detached' });
   text = await page.evaluate(() => window.__studio.state.src.files['produksi/POSTING.md'].text);
