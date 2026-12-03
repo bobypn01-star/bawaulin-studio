@@ -1,6 +1,6 @@
 /* Service worker Studio bawaulin: HANYA meng-cache cangkang aplikasi.
    Respons API GitHub, video, poster, dan data demo tidak pernah di-cache. */
-const VERSION = 'studio-v10';
+const VERSION = 'studio-v11';
 const SHELL = [
   './',
   './index.html',
@@ -8,7 +8,11 @@ const SHELL = [
   './js/md.js',
   './js/app.js',
   './manifest.webmanifest',
-  './fonts/plus-jakarta-sans.woff2',
+  './fonts/barlow-400-latin.woff2',
+  './fonts/barlow-500-latin.woff2',
+  './fonts/barlow-600-latin.woff2',
+  './fonts/barlow-700-latin.woff2',
+  './fonts/barlow-semi-condensed-700-latin.woff2',
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/apple-touch-icon.png',
