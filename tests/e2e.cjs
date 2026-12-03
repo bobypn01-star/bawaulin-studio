@@ -58,13 +58,19 @@ async function demoTests(browser) {
   assert.ok(/2 video/.test(await page.locator('.page-sub').textContent()));
   await shot(page, 'review.png');
 
-  // ringkasan produksi di beranda
+  // Review hanya fokus video menunggu; status produksi pindah ke tab Produksi
+  assert.strictEqual(await page.locator('#view-review .prod, #view-review #planSection').count(), 0);
+  assert.strictEqual(await page.locator('[data-count="produksi"]').textContent(), '2', 'badge rencana usulan');
+  await page.click('.tab[data-tab="produksi"]');
+  await page.waitForSelector('#view-produksi:not([hidden]) .prod');
   const prod = await page.locator('.prod').textContent();
   assert.ok(/Besok · 01\.05 WIB/.test(prod), prod);
   assert.ok(/#17/.test(prod) && /Undang teman lewat tautan/.test(prod) && /Fitur ekspor PDF/.test(prod));
   await page.locator('.prod').scrollIntoViewIfNeeded();
-  await shot(page, 'status-produksi.png');
   await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, 'produksi.png');
+  await page.click('.tab[data-tab="review"]');
+  await page.waitForSelector('.vcard[data-no="15"] .media img');
 
   // caption (bagian Instagram/TikTok saja)
   await page.click('.vcard[data-no="15"] details[data-caption] summary');
@@ -227,14 +233,18 @@ async function demoTests(browser) {
   assert.ok(/Menunggu sesi produksi berikutnya/.test(await page.locator('.item.rev-item[data-no="14"]').textContent()));
   await shot(page, 'revisi.png');
 
-  // tautan lama (#terjadwal) tetap bekerja
+  // tautan lama (#terjadwal, #menunggu) tetap bekerja; #produksi ke tab baru
+  await page.goto(BASE + '?demo=1&r=7#menunggu');
+  await page.waitForSelector('#view-review:not([hidden]) .vcard');
+  await page.goto(BASE + '?demo=1&r=8#produksi');
+  await page.waitForSelector('#view-produksi:not([hidden]) .prod');
   await page.goto(BASE + '?demo=1&r=4#terjadwal');
   await page.waitForSelector('#view-jadwal:not([hidden]) .item.sched');
 
   // ukuran 360x780, 430x900, 390x844: semua tab
   for (const [w, hgt] of [[360, 780], [430, 900], [390, 844]]) {
     await page.setViewportSize({ width: w, height: hgt });
-    for (const t of ['review', 'jadwal', 'revisi', 'akun']) {
+    for (const t of ['review', 'produksi', 'jadwal', 'revisi', 'akun']) {
       await page.click(`.tab[data-tab="${t}"]`);
       await page.waitForTimeout(200);
       await layoutChecks(page, `${w}px/${t}`);
@@ -255,7 +265,7 @@ async function demoTests(browser) {
 
   // ===== Rencana berikutnya =====
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto(BASE + '?demo=1&r=5#review');
+  await page.goto(BASE + '?demo=1&r=5#produksi');
   await page.waitForSelector('#planSection');
   await page.locator('#planSection').scrollIntoViewIfNeeded();
   await page.waitForSelector('#planSection .plan[data-plan="17"] .plan-thumb img');
@@ -288,6 +298,7 @@ async function demoTests(browser) {
   assert.strictEqual(plan[0].dinilai, '2026-12-03T10:00:00+07:00');
   assert.strictEqual(plan[0].pilihan_pemilik, null);
   assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: setujui rencana #17');
+  assert.strictEqual(await page.locator('[data-count="produksi"]').textContent(), '1');
   // tolak #18 -> lembar bawah dengan pilihan wajib
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
   await page.click('.plan[data-plan="18"] [data-act="plan-reject"]');
@@ -375,7 +386,7 @@ async function demoTests(browser) {
   const p2 = await ctx.newPage();
   await p2.clock.setFixedTime(NOW);
   await p2.route('**/demo/produksi/rencana.json', (r) => r.fulfill({ status: 404, body: '' }));
-  await p2.goto(BASE + '?demo=1&r=6#review');
+  await p2.goto(BASE + '?demo=1&r=6#produksi');
   await p2.waitForSelector('#planSection .empty');
   assert.ok(/Rencana dibuat di akhir setiap sesi produksi\./.test(await p2.locator('#planSection').textContent()));
   await p2.close();
@@ -466,10 +477,14 @@ async function tokenTests(browser) {
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('studio-bawaulin-token')), 'github_pat_TEST');
 
   // gambar rencana diambil lewat API (ref=main, raw)
+  await page.click('.tab[data-tab="produksi"]');
+  await page.waitForSelector('#planSection');
   await page.locator('#planSection').scrollIntoViewIfNeeded();
   await page.waitForSelector('#planSection .plan[data-plan="17"] .plan-thumb img');
   assert.ok(log.some((l) => /^GET produksi\/rencana\/17-bayar-patungan-qris\.jpg main/.test(l)), 'preview via API ref=main');
   await page.evaluate(() => window.scrollTo(0, 0));
+  await page.click('.tab[data-tab="review"]');
+  await page.waitForSelector('#view-review:not([hidden]) .vcard[data-no="15"]');
 
   // muat ulang pakai ETag -> 304
   await page.click('#btnRefresh');

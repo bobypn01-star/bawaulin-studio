@@ -19,8 +19,8 @@
   var TAB_KEY = 'studio-bawaulin-tab';
   var params = new URLSearchParams(location.search);
   var DEMO = params.get('demo') === '1';
-  var TABS = ['review', 'jadwal', 'revisi', 'akun'];
-  var LEGACY_TABS = { menunggu: 'review', produksi: 'review', terjadwal: 'jadwal' };
+  var TABS = ['review', 'produksi', 'jadwal', 'revisi', 'akun'];
+  var LEGACY_TABS = { menunggu: 'review', terjadwal: 'jadwal', pengaturan: 'akun' };
 
   /* ===== Penyimpanan aman ===== */
   var store = {
@@ -1138,9 +1138,14 @@
         '<button class="btn btn-danger" type="submit" disabled>' + icon('send') + 'Kirim revisi</button></div></form>' +
         '</div></article>';
     });
-    h += productionCardHtml();
-    h += planSectionHtml();
     return h;
+  }
+
+  /* ===== Layar: Produksi ===== */
+  function renderProduksi() {
+    var usulan = planRows().filter(function (e) { return (e.status || 'usulan') === 'usulan'; }).length;
+    var sub = usulan ? '<b>' + usulan + ' rencana</b> menunggu penilaianmu' : 'Status sesi produksi dan rencana video berikutnya';
+    return pageHead('Produksi', sub) + productionCardHtml() + planSectionHtml();
   }
 
   function nextSessionText() {
@@ -1344,7 +1349,8 @@
 
   /* ===== Render ===== */
   function updateCounts() {
-    var c = { review: waitingRows().length, jadwal: scheduledRows().length, revisi: revisionRows().length };
+    var c = { review: waitingRows().length, jadwal: scheduledRows().length, revisi: revisionRows().length,
+      produksi: planRows().filter(function (e) { return (e.status || 'usulan') === 'usulan'; }).length };
     Object.keys(c).forEach(function (k) {
       var el = $('[data-count="' + k + '"]');
       if (!el) return;
@@ -1376,7 +1382,7 @@
     else if (state.error && !state.posting) html = errorHtml();
     else if (!state.posting) html = skeletonHtml();
     else if (!state.posting.ok) html = '<div class="notice notice-err">' + icon('alert') + '<div><b>Tabel POSTING.md tidak dikenali</b><div>Kolom "No" dan "Acc" tidak ditemukan.</div></div></div>';
-    else html = (state.error ? errorHtml() : '') + ({ review: renderReview, jadwal: renderJadwal, revisi: renderRevisi })[state.tab]();
+    else html = (state.error ? errorHtml() : '') + ({ review: renderReview, produksi: renderProduksi, jadwal: renderJadwal, revisi: renderRevisi })[state.tab]();
     if (view.__html === html) { updateCounts(); return; }
     view.__html = html;
     view.innerHTML = html;
