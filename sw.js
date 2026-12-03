@@ -1,6 +1,6 @@
 /* Service worker Studio bawaulin: HANYA meng-cache cangkang aplikasi.
    Respons API GitHub, video, poster, dan data demo tidak pernah di-cache. */
-const VERSION = 'studio-v2';
+const VERSION = 'studio-v3';
 const SHELL = [
   './',
   './index.html',
@@ -41,7 +41,7 @@ self.addEventListener('fetch', (e) => {
   if (!isShell(url)) return; // biarkan jaringan menangani (API, media, demo)
   // Jaringan dulu (agar pembaruan cepat terlihat), cache bila offline.
   e.respondWith(
-    fetch(req)
+    fetch(req, { cache: 'no-cache' })
       .then((res) => {
         if (res.ok) {
           const copy = res.clone();
