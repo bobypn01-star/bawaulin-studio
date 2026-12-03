@@ -555,6 +555,7 @@
         '<div class="muted small">' + esc(privacyLabel(e.privacy_level)) + ' · diminta ' + esc(isoLabel(e.diminta)) + '</div>' +
         '<button class="btn btn-ghost btn-sm tt-cancel" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan') + '</button></div></div>';
     }
+    if (e && e.status === 'draf') return ttDraftHtml(e, busy);
     if (e && e.status === 'tayang') {
       return '<div class="tt-status tt-tayang">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>TikTok: Tayang ✓</b>' +
         '<div class="muted small">' + esc(isoLabel(e.selesai)) + (e.publish_id ? ' · ' + esc(e.publish_id) : '') + '</div></div></div>';
@@ -570,11 +571,68 @@
       (e && e.status === 'gagal' ? 'Coba posting lagi ke TikTok' : 'Posting ke TikTok') + '</button>';
   }
 
+  var TIKTOK_APP_URL = 'https://www.tiktok.com/';
+  function ttDraftHtml(e, busy) {
+    var c = state.tt.creator;
+    return '<div class="tt-status tt-draf">' + icon('tiktok', 'tt-ico') + '<div class="tt-text"><b>Di draf TikTok — selesaikan di aplikasi TikTok</b>' +
+      '<div class="small">Buka TikTok' + (c && c.username ? ' (@' + esc(c.username) + ')' : '') + ' → kotak masuk/draf, tempel caption, pilih <b>Semua orang</b>, lalu Posting.</div>' +
+      (e.selesai || e.diminta ? '<div class="muted small">Masuk draf ' + esc(isoLabel(e.selesai || e.diminta)) + '</div>' : '') +
+      '<div class="tt-draf-actions">' +
+      '<button class="btn btn-ghost btn-sm" type="button" data-act="tt-copy" data-tt="' + esc(e.nomor) + '">' + icon('copy') + 'Salin caption</button>' +
+      '<a class="btn btn-tiktok btn-sm" href="' + TIKTOK_APP_URL + '" target="_blank" rel="noopener">' + icon('tiktok') + 'Buka TikTok</a>' +
+      '<button class="btn btn-ok btn-sm" type="button" data-act="tt-posted" data-tt="' + esc(e.nomor) + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('check') + 'Sudah saya posting') + '</button>' +
+      '</div></div></div>';
+  }
+
+  function ttCopyCaption(no) {
+    var e = null;
+    for (var i = state.tt.list.length - 1; i >= 0; i--) {
+      var x = state.tt.list[i];
+      if (Number(x.nomor) === no && x.status === 'draf') { e = x; break; }
+    }
+    if (!e) e = ttLatest(state.tt.list, no);
+    var txt = e && e.caption ? String(e.caption) : '';
+    if (!txt) { toast('Caption kosong untuk #' + no + '.', 'err'); return; }
+    var done = function () { toast('Caption tersalin', 'ok'); };
+    var fallback = function () {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+        document.body.appendChild(ta); ta.select();
+        var ok = document.execCommand('copy');
+        ta.remove();
+        if (ok) done(); else throw new Error('x');
+      } catch (er) { toast('Tidak bisa menyalin otomatis — salin manual dari kartu.', 'err'); }
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, fallback);
+    else fallback();
+  }
+
+  function ttMarkPosted(no) {
+    state.busy['tt' + no] = true;
+    render();
+    ttMutate(no, function (list) {
+      for (var i = list.length - 1; i >= 0; i--) {
+        var e = list[i];
+        if (Number(e.nomor) !== no || e.status !== 'draf') continue;
+        e.status = 'tayang';
+        e.selesai = MD.isoWib(now());
+        return;
+      }
+      throw new ApiError(0, 'Draf TikTok #' + no + ' tidak ditemukan (mungkin sudah ditandai tayang). Muat ulang.');
+    }, 'Studio: TikTok tayang #' + no).then(function () {
+      toast('TikTok #' + no + ' ditandai tayang.' + (DEMO ? ' (demo)' : ''), 'ok');
+    }, function (e) {
+      toast('Gagal menyimpan: ' + (e && e.message ? e.message : e), 'err');
+    }).then(function () { delete state.busy['tt' + no]; render(); });
+  }
+
   function ttChip(no) {
     var e = state.tt.loaded ? ttLatest(state.tt.list, no) : null;
     if (!e) return '';
     if (e.status === 'tayang') return badge('ok', 'TikTok tayang', 'tiktok');
     if (e.status === 'diminta') return badge('wait', 'TikTok diminta', 'tiktok');
+    if (e.status === 'draf') return badge('orange', 'TikTok di draf', 'tiktok');
     if (e.status === 'gagal') return badge('rev', 'TikTok gagal', 'tiktok');
     return '';
   }
@@ -623,7 +681,7 @@
       '<div class="sheet-body">';
     if (c) {
       h += '<button type="button" class="tt-account tt-account-link" data-act="tt-account" aria-label="Lihat kartu Akun TikTok">' + avatarHtml(c) +
-        '<div class="tt-account-text"><span class="muted small">Akan diposting ke akun TikTok:</span>' +
+        '<div class="tt-account-text"><span class="muted small">' + (c.aplikasi_teraudit === false ? 'Akan dikirim ke draf akun TikTok:' : 'Akan diposting ke akun TikTok:') + '</span>' +
         '<strong>' + esc(c.nickname || c.username) + '</strong><span class="muted">@' + esc(c.username || '') + '</span>' +
         (c.diperbarui ? '<span class="muted small">Data akun diperbarui ' + esc(isoLabel(c.diperbarui)) + '</span>' : '') + '</div>' + icon('chevronRight', 'chev') + '</button>';
     } else {
@@ -643,7 +701,8 @@
     if (!opts.length) h += '<div class="muted small">Pilihan privasi belum tersedia.</div>';
     h += '</div>';
     if (c && c.aplikasi_teraudit === false) {
-      h += '<div class="notice notice-warn">' + icon('info') + '<div>Aplikasi ini belum lolos audit TikTok. Sampai lolos, TikTok bisa menolak postingan atau memaksanya menjadi privat (Hanya saya).</div></div>';
+      h += '<div class="notice notice-warn" id="ttDraftNote">' + icon('info') + '<div><b>Dikirim ke draf TikTok.</b> Sampai aplikasi lolos audit TikTok, video masuk draf/kotak masuk TikTok' +
+        (c.username ? ' @' + esc(c.username) : '') + ' pada jadwal berikutnya. Kamu menyelesaikannya di aplikasi TikTok: tempel caption, pilih Semua orang, lalu Posting.</div></div>';
     }
     h += '<div class="notice notice-warn" id="ttBcPrivacy" hidden>' + icon('info') + '<div>Visibilitas konten bermerek tidak bisa diatur ke "Hanya saya".</div></div></fieldset>';
     h += '<fieldset class="field"><legend class="field-label">Izinkan pengguna untuk</legend><div class="group">' +
@@ -658,7 +717,7 @@
       '<div id="ttBcLabel" class="bc-label" hidden></div></div></fieldset>';
     h += '</div><div class="sheet-foot"><div id="ttErr" class="form-msg err" role="alert"></div>' +
       '<p class="consent" id="ttConsent"></p>' +
-      '<button class="btn btn-primary btn-block btn-lg" type="submit" id="ttSubmit" disabled>' + icon('tiktok') + '<span>Posting ke TikTok</span></button></div></form>';
+      '<button class="btn btn-primary btn-block btn-lg" type="submit" id="ttSubmit" disabled>' + icon('tiktok') + '<span>' + ttSubmitLabel() + '</span></button></div></form>';
     wrap.innerHTML = h;
     wrap.hidden = false;
     document.body.style.overflow = 'hidden';
@@ -678,6 +737,9 @@
     var closeBtn = wrap.querySelector('.sheet-head .icon-btn');
     if (closeBtn) closeBtn.focus({ preventScroll: true });
   }
+
+  function ttDraftMode() { return !!(state.tt.creator && state.tt.creator.aplikasi_teraudit === false); }
+  function ttSubmitLabel() { return ttDraftMode() ? 'Kirim ke draf TikTok' : 'Posting ke TikTok'; }
 
   function closeTikTok() {
     var w = $('#sheet');
@@ -761,14 +823,16 @@
       var cur = ttLatest(list, no);
       if (cur && cur.status === 'diminta') throw new ApiError(0, 'Video #' + no + ' sudah ada di antrean TikTok.');
       if (cur && cur.status === 'tayang') throw new ApiError(0, 'Video #' + no + ' sudah tayang di TikTok.');
+      if (cur && cur.status === 'draf') throw new ApiError(0, 'Video #' + no + ' sudah ada di draf TikTok — selesaikan di aplikasi TikTok.');
       list.push(entry);
     }, 'Studio: TikTok #' + no).then(function () {
       closeTikTok();
       var mine = ttLatest(state.tt.list, no);
-      toast('Akan diposting otomatis pada jadwal berikutnya (11.22 / 19.22 WIB); status muncul di sini.' + (mine ? ' ' + ttSlotLabel(mine) + ' WIB.' : '') + (DEMO ? ' (demo)' : ''), 'ok');
+      toast((ttDraftMode() ? 'Akan dikirim ke draf TikTok pada jadwal berikutnya (11.22 / 19.22 WIB); selesaikan di aplikasi TikTok. Status muncul di sini.'
+        : 'Akan diposting otomatis pada jadwal berikutnya (11.22 / 19.22 WIB); status muncul di sini.') + (mine ? ' ' + ttSlotLabel(mine) + ' WIB.' : '') + (DEMO ? ' (demo)' : ''), 'ok');
     }, function (e) {
       toast('Gagal mengirim ke antrean TikTok: ' + (e && e.message ? e.message : e), 'err');
-      if ($('#ttForm')) $('#ttSubmit span').textContent = 'Posting ke TikTok';
+      if ($('#ttForm')) $('#ttSubmit span').textContent = ttSubmitLabel();
     }).then(function () {
       delete state.busy['tt' + no];
       ttValidate();
@@ -1269,8 +1333,9 @@
   function renderTikTokSection() {
     var list = state.tt.list || [];
     var pending = ttPendingOrdered();
-    var hist = list.filter(function (e) { return e.status !== 'diminta'; }).slice().reverse().slice(0, 15);
-    var h = sectionHead('TikTok', 'tiktok', countPill(pending.length + ' diminta', 'tt'));
+    var hist = list.filter(function (e) { return e.status !== 'diminta' && e.status !== 'draf'; }).slice().reverse().slice(0, 15);
+    var nDraf = list.filter(function (e) { return e.status === 'draf'; }).length;
+    var h = sectionHead('TikTok', 'tiktok', countPill(pending.length + ' diminta' + (nDraf ? ' · ' + nDraf + ' draf' : ''), 'tt'));
     if (state.tt.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(state.tt.error) + '</div></div>';
     if (state.tt.creator) {
       h += '<p class="lead">Akun <b>' + esc(state.tt.creator.nickname || state.tt.creator.username) + '</b> @' + esc(state.tt.creator.username || '') +
@@ -1278,7 +1343,18 @@
     } else if (state.tt.creatorError) {
       h += '<p class="lead">' + esc(state.tt.creatorError) + '</p>';
     }
-    if (!pending.length) h += emptyHtml('tiktok', 'Belum ada permintaan TikTok', 'Ketuk "Posting ke TikTok" pada video yang sudah di-acc.');
+    var drafts = list.filter(function (e) { return e.status === 'draf'; });
+    if (drafts.length) {
+      h += '<div class="list">';
+      drafts.forEach(function (e) {
+        var no = Number(e.nomor);
+        h += '<div class="item tt-draf-item" data-no="' + no + '"><div class="item-main"><h3>' + esc(e.judul || ('Video #' + no)) + '</h3>' +
+          '<div class="meta">' + badge('orange', 'Di draf', 'tiktok') + '<span>#' + no + ' · ' + esc(privacyLabel(e.privacy_level)) + '</span></div>' +
+          '<div class="tt-wrap">' + ttDraftHtml(e, state.busy['tt' + no]) + '</div></div></div>';
+      });
+      h += '</div>';
+    }
+    if (!pending.length && !drafts.length) h += emptyHtml('tiktok', 'Belum ada permintaan TikTok', 'Ketuk "Posting ke TikTok" pada video yang sudah di-acc.');
     else {
       h += '<div class="list">';
       pending.forEach(function (e) {
@@ -1518,6 +1594,12 @@
         openTikTok(no);
         break;
       case 'tt-close': closeTikTok(); break;
+      case 'tt-copy': ttCopyCaption(Number(t.getAttribute('data-tt'))); break;
+      case 'tt-posted': {
+        var tno = Number(t.getAttribute('data-tt'));
+        confirmTap(t, 'Ketuk lagi: sudah tayang di TikTok', function () { ttMarkPosted(tno); });
+        break;
+      }
       case 'plan-approve': planAction(Number(t.closest('[data-plan]').getAttribute('data-plan')), 'approve'); break;
       case 'plan-reject': openPlanReject(Number(t.closest('[data-plan]').getAttribute('data-plan'))); break;
       case 'plan-undo': {

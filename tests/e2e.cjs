@@ -45,7 +45,7 @@ async function layoutChecks(page, label) {
 }
 
 async function demoTests(browser) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, permissions: ['clipboard-read', 'clipboard-write'] });
   const page = await ctx.newPage();
   await page.clock.setFixedTime(NOW);
   const errors = [];
@@ -125,7 +125,8 @@ async function demoTests(browser) {
   assert.strictEqual(await page.locator('#ttCount').textContent(), String(cap.length));
   assert.strictEqual(await page.locator('input[name="privacy"]:checked').count(), 0, 'tidak ada privasi default');
   assert.strictEqual(await sub.isDisabled(), true, 'tombol mati sebelum privasi dipilih');
-  assert.ok(await page.locator('.notice', { hasText: 'belum lolos audit' }).isVisible());
+  assert.ok(await page.locator('#ttDraftNote', { hasText: 'lolos audit' }).isVisible());
+  assert.strictEqual((await page.locator('#ttSubmit').textContent()).trim(), 'Kirim ke draf TikTok');
   for (const n of ['komentar', 'duet', 'stitch', 'komersial']) assert.strictEqual(await page.locator(`#ttForm input[name="${n}"]`).isChecked(), false);
   assert.strictEqual(await page.locator('#ttForm input[name="stitch"]').isDisabled(), true, 'stitch nonaktif dari akun');
   await page.waitForTimeout(400);
@@ -200,7 +201,7 @@ async function demoTests(browser) {
   await page.waitForSelector('.vcard[data-no="15"] [data-act="tt-open"]');
   tt = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/tiktok-antrean.json'].text));
   assert.strictEqual(tt[tt.length - 1].status, 'dibatalkan');
-  assert.strictEqual(tt.length, 4);
+  assert.strictEqual(tt.length, 5);
 
   // ===== Jadwal (muat ulang agar data demo segar) =====
   await page.goto(BASE + '?demo=1&r=2#jadwal');
@@ -244,6 +245,26 @@ async function demoTests(browser) {
   assert.ok(/TikTok tayang/.test(await page.locator('.item.posted', { hasText: 'Siapa yang belum bayar?' }).textContent()), 'status TikTok di riwayat tayang');
   await page.locator('.tt-item').first().scrollIntoViewIfNeeded();
   await shot(page, 'jadwal-tiktok.png');
+  // status draf: salin caption, buka TikTok, sudah saya posting
+  const dr = page.locator('.tt-draf-item[data-no="9"]');
+  assert.ok(/Di draf TikTok — selesaikan di aplikasi TikTok/.test(await dr.textContent()));
+  assert.strictEqual(await dr.locator('a.btn', { hasText: 'Buka TikTok' }).getAttribute('href'), 'https://www.tiktok.com/');
+  assert.ok(/TikTok (di draf|diminta)/.test(await page.locator('.item.posted', { hasText: 'Bagi tagihan tanpa ribet' }).textContent()));
+  await dr.scrollIntoViewIfNeeded();
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await shot(page, 'tiktok-draf.png');
+  await dr.locator('[data-act="tt-copy"]').click();
+  await page.waitForFunction(() => /Caption tersalin/.test(document.querySelector('#toast').textContent));
+  assert.ok(/Makan bareng, tagihan dibagi rata/.test(await page.evaluate(() => navigator.clipboard.readText())));
+  await dr.locator('[data-act="tt-posted"]').click();
+  await dr.locator('[data-act="tt-posted"]').click();
+  await page.waitForSelector('.tt-draf-item[data-no="9"]', { state: 'detached' });
+  const ttd = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/tiktok-antrean.json'].text));
+  const e9 = ttd.find((e) => e.nomor === 9 && e.publish_id === 'v_inbox_demo_0009');
+  assert.strictEqual(e9.status, 'tayang');
+  assert.strictEqual(e9.selesai, '2026-12-03T10:00:00+07:00');
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: TikTok tayang #9');
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
   await page.locator('.item.posted').first().scrollIntoViewIfNeeded();
   await shot(page, 'jadwal-tayang.png');
   // batalkan acc butuh dua ketukan
@@ -541,10 +562,10 @@ async function tokenTests(browser) {
   const ta = files['produksi/tiktok-antrean.json'];
   assert.strictEqual(ta.lastMessage, 'Studio: TikTok #15');
   const arr = JSON.parse(ta.text);
-  assert.strictEqual(arr.length, 4);
-  assert.strictEqual(arr[3].nomor, 15);
-  assert.strictEqual(arr[3].privacy_level, 'PUBLIC_TO_EVERYONE');
-  assert.strictEqual(arr[3].status, 'diminta');
+  assert.strictEqual(arr.length, 5);
+  assert.strictEqual(arr[4].nomor, 15);
+  assert.strictEqual(arr[4].privacy_level, 'PUBLIC_TO_EVERYONE');
+  assert.strictEqual(arr[4].status, 'diminta');
 
   // revisi via API
   await page.click('.vcard[data-no="16"] [data-act="open-rev"]');

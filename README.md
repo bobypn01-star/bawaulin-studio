@@ -37,7 +37,7 @@ Navigasi bawah: **Review · Produksi · Jadwal · Revisi · Akun**.
 | Jadwal | Antrean Instagram ✅ dengan perkiraan slot 11.22 & 19.22 WIB (+ Batalkan acc, status TikTok), bagian TikTok (diminta + riwayat), daftar sudah tayang (tautan IG, views, status TikTok). |
 | Revisi | Video ❌ beserta catatannya; riwayat "revisi selesai". |
 | Akun | Kartu Akun TikTok (Hubungkan / ganti lewat Composio), token GitHub (simpan/keluar), panduan token, mode demo. |
-| Panel TikTok | Lembar bawah sesuai pedoman UX Content Posting API: akun kreator, caption bisa diedit (maks. 2200), privasi wajib tanpa default, Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"). |
+| Panel TikTok | Lembar bawah sesuai pedoman UX Content Posting API: akun kreator, caption bisa diedit (maks. 2200), privasi wajib tanpa default, Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"). Selama aplikasi belum lolos audit (`aplikasi_teraudit: false`) tombolnya "Kirim ke draf TikTok"; entri berstatus `"draf"` menampilkan Salin caption · Buka TikTok · Sudah saya posting (→ `"tayang"`, commit "Studio: TikTok tayang #31"). |
 
 Acc/revisi mengubah satu baris `POSTING.md` lewat GitHub API (commit "Studio: acc #15" / "Studio: revisi #15");
 bila berkas berubah bersamaan (409), aplikasi mengambil ulang dan mencoba sekali lagi.

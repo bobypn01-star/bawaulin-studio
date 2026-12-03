@@ -526,3 +526,10 @@ ul.bul li { margin: 2px 0; overflow-wrap: anywhere; }
 .alt-none input { margin-top: 3px; }
 .alt-none > span { display: flex; flex-direction: column; gap: 2px; font-weight: 400; }
 .alt-summary { margin-top: 2px; }
+
+/* TikTok: di draf */
+.tt-draf { border-color: rgba(249,115,22,.55); background: var(--orange-soft); }
+.tt-draf b { color: var(--orange-text); }
+.tt-draf .small b { color: var(--text); }
+.tt-draf-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.tt-draf-actions .btn { flex: 1 1 auto; }
