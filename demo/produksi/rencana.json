@@ -1,0 +1,45 @@
+[
+  {
+    "nomor": 17,
+    "judul": "Bayar patungan pakai QRIS",
+    "sesi": "2026-12-04T01:05:00+07:00",
+    "topik": "Fitur bayar patungan langsung lewat QRIS",
+    "konsep": "Sekelompok teman selesai makan; satu orang membuka bawaulin, membagi struk, lalu masing-masing scan QRIS dan status langsung lunas. Ditutup dengan layar ringkasan yang rapi dan ajakan mencoba.",
+    "uji_baris": [
+      { "narasi": "Makan bareng beres, tagihannya gimana?", "layar": "Foto meja makan + struk panjang" },
+      { "narasi": "Bagi rata di bawaulin, sekali ketuk.", "layar": "Rekaman layar: pilih anggota, bagi rata" },
+      { "narasi": "Tinggal scan QRIS, langsung lunas.", "layar": "Ponsel scan QRIS, centang hijau" },
+      { "narasi": "Coba sekarang di bawaulin.cash", "layar": "Logo + URL" }
+    ],
+    "jalur": "layar ponsel",
+    "alasan_gaya": "Dua video terakhir memakai foto + teks besar; layar ponsel menunjukkan fitur dengan jelas.",
+    "suara": "Gadis (wanita)",
+    "preview": "rencana/17-bayar-patungan-qris.jpg",
+    "status": "usulan",
+    "catatan_pemilik": "",
+    "pilihan_pemilik": null,
+    "dibuat_oleh": "sesi produksi 2026-12-03 06.05",
+    "dinilai": null
+  },
+  {
+    "nomor": 18,
+    "judul": "Pengingat utang otomatis",
+    "sesi": "2026-12-04T01:05:00+07:00",
+    "topik": "Pengingat otomatis untuk teman yang belum bayar",
+    "konsep": "Grup chat sepi saat ditagih. bawaulin mengirim pengingat sopan secara otomatis, teman membayar tanpa canggung.",
+    "uji_baris": [
+      { "narasi": "Nagih teman itu canggung.", "layar": "Grup chat, pesan tagihan tak dibalas" },
+      { "narasi": "Biar bawaulin yang ingatkan.", "layar": "Notifikasi pengingat muncul" },
+      { "narasi": "Semua bayar, pertemanan aman.", "layar": "Daftar anggota semua lunas" }
+    ],
+    "jalur": "ilustrasi datar",
+    "alasan_gaya": "Ilustrasi cocok untuk emosi canggung tanpa wajah asli.",
+    "suara": "Ardi (pria)",
+    "preview": "rencana/18-pengingat-utang.jpg",
+    "status": "usulan",
+    "catatan_pemilik": "",
+    "pilihan_pemilik": null,
+    "dibuat_oleh": "sesi produksi 2026-12-03 06.05",
+    "dinilai": null
+  }
+]

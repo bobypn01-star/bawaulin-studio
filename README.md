@@ -32,7 +32,7 @@ Navigasi bawah: **Review · Jadwal · Revisi · Akun**.
 
 | Layar | Isi |
 |---|---|
-| Review (beranda) | Kartu video ⏳: poster besar, putar (video baru diunduh saat diketuk), caption, **Acc** / **Revisi** (catatan wajib). Setelah di-acc, kartu menampilkan tombol **Posting ke TikTok**. Di bawahnya kartu **Status produksi** (sesi berikutnya Sen–Jum 01.05 & 06.05 WIB, antrean, terakhir selesai, gagal/dipindah). |
+| Review (beranda) | Kartu video ⏳: poster besar, putar (video baru diunduh saat diketuk), caption, **Acc** / **Revisi** (catatan wajib). Setelah di-acc, kartu menampilkan tombol **Posting ke TikTok**. Di bawahnya kartu **Status produksi** (sesi berikutnya Sen–Jum 01.05 & 06.05 WIB, antrean, terakhir selesai, gagal/dipindah) dan **Rencana berikutnya** dari `produksi/rencana.json`: Setujui / Tolak (ganti konsep atau ganti ide + catatan), bisa dibatalkan selama belum dibuat (commit "Studio: setujui rencana #17" / "Studio: tolak rencana #17"). |
 | Jadwal | Antrean Instagram ✅ dengan perkiraan slot 11.22 & 19.22 WIB (+ Batalkan acc, status TikTok), bagian TikTok (diminta + riwayat), daftar sudah tayang (tautan IG, views, status TikTok). |
 | Revisi | Video ❌ beserta catatannya; riwayat "revisi selesai". |
 | Akun | Kartu Akun TikTok (Hubungkan / ganti lewat Composio), token GitHub (simpan/keluar), panduan token, mode demo. |

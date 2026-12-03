@@ -12,6 +12,7 @@
     status: 'produksi/STATUS.md',
     ttCreator: 'produksi/tiktok-creator.json',
     ttAntrean: 'produksi/tiktok-antrean.json',
+    rencana: 'produksi/rencana.json',
     api: 'https://api.github.com'
   };
   var TOKEN_KEY = 'studio-bawaulin-token';
@@ -168,7 +169,8 @@
     loadedAt: null,
     busy: {}, // no -> true saat menyimpan
     recentAcc: {}, // nomor yang di-acc pada sesi ini (tetap tampil di Menunggu acc)
-    tt: { loaded: false, creator: null, creatorError: null, list: [], sha: undefined, error: null }
+    tt: { loaded: false, creator: null, creatorError: null, list: [], sha: undefined, error: null },
+    plan: { loaded: false, list: [], error: null }
   };
   var blobCache = {}; // key -> Promise<objectURL>
 
@@ -226,7 +228,13 @@
       state.tt.error = 'tiktok-antrean.json tidak bisa dibaca: ' + (e && e.message ? e.message : e);
     });
     var pTt = Promise.all([pCreator, pAntrean]).then(function () { state.tt.loaded = true; });
-    return Promise.all([pPost, pStat, pTt]).then(function () {
+    var pPlan = state.src.getText(CFG.rencana, { fresh: fresh }).then(function (r) {
+      state.plan.list = parsePlan(r.text); state.plan.error = null; state.plan.loaded = true;
+    }, function (e) {
+      if (e && e.status === 404) { state.plan.list = []; state.plan.error = null; state.plan.loaded = true; return; }
+      state.plan.error = 'rencana.json tidak bisa dibaca: ' + (e && e.message ? e.message : e); state.plan.loaded = true;
+    }).catch(function (e) { state.plan.error = 'rencana.json tidak valid: ' + (e && e.message ? e.message : e); state.plan.loaded = true; });
+    return Promise.all([pPost, pStat, pTt, pPlan]).then(function () {
       state.loadedAt = now();
     }, function (e) {
       state.error = e;
@@ -327,7 +335,7 @@
     if (!path || el.getAttribute('data-state')) return;
     el.setAttribute('data-state', 'loading');
     posterQueue.push(function () {
-      return blobUrl(path).then(function (url) {
+      return blobUrl(path, el.getAttribute('data-ref') || undefined).then(function (url) {
         var img = new Image();
         img.alt = '';
         img.decoding = 'async';
@@ -780,6 +788,163 @@
     });
   }
 
+
+  /* ===== Rencana produksi berikutnya ===== */
+  var HARI_PANJANG = ['Minggu', 'Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'];
+  var PLAN_CHOICE = { ganti_konsep: 'Ganti konsep (ide sama)', ganti_ide: 'Ganti ide (ambil ide lain)' };
+  function parsePlan(text) {
+    var v = JSON.parse(String(text || '').trim() || '[]');
+    if (!Array.isArray(v)) throw new Error('rencana.json harus berupa array');
+    return v;
+  }
+  function sessionLabel(sesi) {
+    var d = new Date(sesi);
+    if (!sesi || isNaN(d.getTime())) return sesi ? 'Sesi ' + sesi : 'Sesi berikutnya';
+    var w = MD.wib(d);
+    return 'Sesi ' + HARI_PANJANG[w.dow] + ' ' + MD.timeLabel(d);
+  }
+  function planRows() {
+    return (state.plan.list || []).filter(function (e) { return /^(usulan|disetujui|ditolak)$/.test(e.status || 'usulan'); })
+      .slice().sort(function (a, b) {
+        var ta = new Date(a.sesi).getTime() || 0, tb = new Date(b.sesi).getTime() || 0;
+        return ta - tb || (a.nomor || 0) - (b.nomor || 0);
+      });
+  }
+  function findPlan(list, no) {
+    for (var i = list.length - 1; i >= 0; i--) if (Number(list[i].nomor) === Number(no) && list[i].status !== 'dibuat') return list[i];
+    return null;
+  }
+
+  function planCardHtml(e) {
+    var no = Number(e.nomor), st = e.status || 'usulan', busy = state.busy['plan' + no];
+    var prev = e.preview ? MD.resolveRepoPath('produksi', e.preview) : '';
+    var b = st === 'disetujui' ? badge('ok', 'Disetujui') : st === 'ditolak' ? badge('rev', 'Ditolak') : badge('muted', 'Usulan', 'clock');
+    var h = '<article class="plan" data-plan="' + no + '"><div class="plan-top">';
+    h += prev ? '<button class="plan-thumb" type="button" data-act="plan-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar gambar rencana #' + no + '"><span class="ph skel-bg" aria-hidden="true"></span></button>'
+      : '<div class="plan-thumb">' + icon('film') + '</div>';
+    h += '<div class="plan-main"><div class="plan-badges">' + b + '</div><h3>' + esc(e.judul || ('Rencana #' + no)) + '</h3>' +
+      '<div class="meta"><span>#' + no + ' · ' + esc(sessionLabel(e.sesi)) + '</span></div>' +
+      (e.topik ? '<p class="plan-topic">' + esc(e.topik) + '</p>' : '') + '</div></div>';
+    if (e.konsep) h += '<p class="plan-concept clamp" data-act="plan-more" role="button" tabindex="0" aria-expanded="false" title="Ketuk untuk membaca selengkapnya">' + esc(e.konsep) + '</p>';
+    var gaya = [e.jalur ? 'Gaya: <b>' + esc(e.jalur) + '</b>' : '', e.suara ? 'Suara: <b>' + esc(e.suara) + '</b>' : ''].filter(Boolean).join(' · ');
+    if (gaya) h += '<div class="plan-style small">' + gaya + '</div>';
+    var rows = Array.isArray(e.uji_baris) ? e.uji_baris : [];
+    if (rows.length || e.alasan_gaya) {
+      h += '<details class="disclosure"><summary>' + icon('film') + '<span>Alur adegan' + (rows.length ? ' (' + rows.length + ')' : '') + '</span>' + icon('chevronDown', 'chev') + '</summary>';
+      if (rows.length) {
+        h += '<ol class="scenes">' + rows.map(function (r) {
+          return '<li><span class="sc-narr">“' + esc(r.narasi || '') + '”</span><span class="sc-screen">' + icon('chevronRight', 'ico-sm') + esc(r.layar || '') + '</span></li>';
+        }).join('') + '</ol>';
+      }
+      if (e.alasan_gaya) h += '<p class="small muted plan-why">Kenapa gaya ini: ' + esc(e.alasan_gaya) + '</p>';
+      h += '</details>';
+    }
+    if (st === 'usulan') {
+      h += '<div class="actions"><button class="btn btn-outline-rev" type="button" data-act="plan-reject"' + (busy ? ' disabled' : '') + '>' + icon('x') + 'Tolak</button>' +
+        '<button class="btn btn-ok" type="button" data-act="plan-approve"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Setujui') + '</button></div>';
+    } else {
+      if (st === 'ditolak') {
+        h += '<div class="note note-rev"><b>' + esc(PLAN_CHOICE[e.pilihan_pemilik] || 'Ditolak') + '</b>' + (e.catatan_pemilik ? '<br>' + esc(e.catatan_pemilik) : '') + '</div>';
+      }
+      h += '<div class="plan-judged small muted">' + (st === 'disetujui' ? 'Disetujui' : 'Ditolak') + (e.dinilai ? ' ' + esc(isoLabel(e.dinilai)) : '') + '</div>' +
+        '<div class="item-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="plan-undo"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan penilaian') + '</button></div>';
+    }
+    return h + '</article>';
+  }
+
+  function planSectionHtml() {
+    if (!state.plan.loaded) return '';
+    var rows = planRows();
+    var pending = rows.filter(function (e) { return (e.status || 'usulan') === 'usulan'; }).length;
+    var h = '<section class="card pad plans" id="planSection" aria-labelledby="planH"><div class="card-head"><h2 id="planH">' + icon('list') + 'Rencana berikutnya</h2>' +
+      (rows.length ? countPill(pending ? pending + ' perlu dinilai' : 'sudah dinilai', pending ? '' : 'ok') : '') + '</div>';
+    if (state.plan.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(state.plan.error) + '</div></div>';
+    if (!rows.length) {
+      h += emptyHtml('clapper', 'Belum ada rencana', 'Rencana dibuat di akhir setiap sesi produksi.');
+    } else {
+      h += '<p class="small muted plan-hint">' + icon('info', 'ico-sm') + 'Kalau tidak dinilai sampai sesi dimulai, rencana dipakai apa adanya.</p>';
+      h += rows.map(planCardHtml).join('');
+    }
+    return h + '</section>';
+  }
+
+  function planMutate(no, fn, message) {
+    if (state.plan.error) return Promise.reject(new ApiError(0, state.plan.error + ' — tidak ditulis agar data tidak rusak.'));
+    return mutateFile(CFG.rencana, function (text) {
+      var list = text == null ? [] : parsePlan(text);
+      var e = findPlan(list, no);
+      if (!e) throw new ApiError(404, 'Rencana #' + no + ' tidak ditemukan atau sudah dibuat. Muat ulang.');
+      fn(e);
+      return { found: true, text: JSON.stringify(list, null, 2) + '\n' };
+    }, message).then(function (r) { state.plan.list = parsePlan(r.text); });
+  }
+
+  function planAction(no, kind, choice, note) {
+    var key = 'plan' + no;
+    if (state.busy[key]) return Promise.resolve();
+    state.busy[key] = true;
+    render();
+    var msg, fn, ok;
+    if (kind === 'approve') {
+      msg = 'Studio: setujui rencana #' + no; ok = 'Rencana #' + no + ' disetujui.';
+      fn = function (e) {
+        if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat.');
+        e.status = 'disetujui'; e.pilihan_pemilik = null; e.catatan_pemilik = ''; e.dinilai = MD.isoWib(now());
+      };
+    } else if (kind === 'reject') {
+      msg = 'Studio: tolak rencana #' + no; ok = 'Rencana #' + no + ' ditolak — ' + (PLAN_CHOICE[choice] || '').toLowerCase() + '.';
+      fn = function (e) {
+        if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat.');
+        e.status = 'ditolak'; e.pilihan_pemilik = choice; e.catatan_pemilik = MD.cleanNote(note || ''); e.dinilai = MD.isoWib(now());
+      };
+    } else {
+      msg = 'Studio: batal nilai rencana #' + no; ok = 'Penilaian rencana #' + no + ' dibatalkan.';
+      fn = function (e) {
+        if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat, penilaian tidak bisa dibatalkan.');
+        e.status = 'usulan'; e.pilihan_pemilik = null; e.catatan_pemilik = ''; e.dinilai = null;
+      };
+    }
+    return planMutate(no, fn, msg).then(function () {
+      toast(ok + (DEMO ? ' (demo)' : ''), 'ok');
+    }, function (e) {
+      toast('Gagal menyimpan rencana #' + no + ': ' + (e && e.message ? e.message : e), 'err');
+    }).then(function () { delete state.busy[key]; render(); });
+  }
+
+  function openPlanReject(no) {
+    var e = findPlan(state.plan.list, no);
+    if (!e) return;
+    var wrap = $('#sheet');
+    wrap.innerHTML = '<div class="sheet-backdrop" data-act="tt-close"></div>' +
+      '<form class="sheet" id="planForm" data-plan="' + no + '" role="dialog" aria-modal="true" aria-labelledby="planTitle" novalidate>' +
+      '<div class="sheet-handle" aria-hidden="true"></div>' +
+      '<div class="sheet-head"><h2 id="planTitle">Tolak rencana #' + no + '</h2><button class="icon-btn" type="button" data-act="tt-close" aria-label="Tutup">' + icon('x') + '</button></div>' +
+      '<div class="sheet-body"><p class="muted">' + esc(e.judul || '') + ' · ' + esc(sessionLabel(e.sesi)) + '</p>' +
+      '<fieldset class="field"><legend class="field-label">Apa yang perlu diganti? <span class="req">wajib</span></legend><div class="radio-stack" role="radiogroup">' +
+      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_konsep"><span><b>Ganti konsep</b><span class="muted small">Idenya tetap, cara penyajiannya diganti.</span></span></label>' +
+      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_ide"><span><b>Ganti ide</b><span class="muted small">Ambil ide lain dari daftar.</span></span></label></div></fieldset>' +
+      '<div class="field"><label for="planNote" class="field-label">Catatan <span class="req" id="planNoteReq" hidden>wajib</span></label>' +
+      '<textarea id="planNote" name="catatan" rows="3" maxlength="500" placeholder="Contoh: pakai cerita kos-kosan, jangan restoran"></textarea>' +
+      '<p class="muted small help">Catatan dibaca sesi produksi berikutnya.</p></div></div>' +
+      '<div class="sheet-foot"><div id="planErr" class="form-msg err" role="alert"></div>' +
+      '<button class="btn btn-danger btn-block btn-lg" type="submit" id="planSubmit" disabled>' + icon('send') + '<span>Kirim penolakan</span></button></div></form>';
+    wrap.hidden = false;
+    document.body.style.overflow = 'hidden';
+    planValidate();
+  }
+
+  function planValidate() {
+    var f = $('#planForm');
+    if (!f) return null;
+    var choice = (f.querySelector('input[name="pilihan"]:checked') || {}).value || '';
+    var note = f.catatan.value.trim();
+    $('#planNoteReq').hidden = choice !== 'ganti_konsep';
+    var err = !choice ? 'Pilih: ganti konsep atau ganti ide.' : (choice === 'ganti_konsep' && !note ? 'Tulis catatan: konsep seperti apa yang kamu mau.' : '');
+    $('#planSubmit').disabled = !!err;
+    $('#planErr').textContent = f.getAttribute('data-touched') ? err : '';
+    return { ok: !err, choice: choice, note: note };
+  }
+
   /* ===== Komponen HTML ===== */
   function playBtnHtml() { return '<button class="play-btn" type="button" data-act="play" aria-label="Putar video">' + icon('play') + '</button>'; }
 
@@ -892,6 +1057,7 @@
         '</div></article>';
     });
     h += productionCardHtml();
+    h += planSectionHtml();
     return h;
   }
 
@@ -1239,6 +1405,25 @@
         openTikTok(no);
         break;
       case 'tt-close': closeTikTok(); break;
+      case 'plan-approve': planAction(Number(t.closest('[data-plan]').getAttribute('data-plan')), 'approve'); break;
+      case 'plan-reject': openPlanReject(Number(t.closest('[data-plan]').getAttribute('data-plan'))); break;
+      case 'plan-undo': {
+        var pno = Number(t.closest('[data-plan]').getAttribute('data-plan'));
+        confirmTap(t, 'Ketuk lagi untuk batalkan', function () { planAction(pno, 'undo'); });
+        break;
+      }
+      case 'plan-more': {
+        var open = t.classList.toggle('clamp');
+        t.setAttribute('aria-expanded', open ? 'false' : 'true');
+        break;
+      }
+      case 'plan-img': {
+        var img = t.querySelector('img');
+        if (!img) break;
+        $('#modalBody').innerHTML = '<div class="media plan-media"><img src="' + img.src + '" alt="Gambar rencana"></div>';
+        $('#modal').hidden = false;
+        break;
+      }
       case 'tt-account':
         closeTikTok();
         setTab('akun');
@@ -1276,16 +1461,29 @@
     var f = ev.target.closest && ev.target.closest('.rev-form');
     if (f) syncRevForm(f);
     if (ev.target.id === 'ttCaption') ttValidate();
+    if (ev.target.id === 'planNote') planValidate();
   });
   document.addEventListener('change', function (ev) {
     var f = ev.target.closest && ev.target.closest('#ttForm');
     if (f) { f.setAttribute('data-touched', '1'); ttValidate(); }
+    var pf = ev.target.closest && ev.target.closest('#planForm');
+    if (pf) { pf.setAttribute('data-touched', '1'); planValidate(); }
   });
 
   document.addEventListener('submit', function (ev) {
     var f = ev.target;
     if (f.id === 'tokenForm') { ev.preventDefault(); saveToken($('#tokenInput').value); return; }
     if (f.id === 'ttForm') { ev.preventDefault(); f.setAttribute('data-touched', '1'); ttSubmit(); return; }
+    if (f.id === 'planForm') {
+      ev.preventDefault();
+      f.setAttribute('data-touched', '1');
+      var pv = planValidate();
+      if (!pv || !pv.ok) return;
+      var pno = Number(f.getAttribute('data-plan'));
+      closeTikTok();
+      planAction(pno, 'reject', pv.choice, pv.note);
+      return;
+    }
     if (f.classList.contains('rev-form')) {
       ev.preventDefault();
       var note = f.note.value.trim();
@@ -1303,6 +1501,7 @@
   $('#modalClose').addEventListener('click', closeModal);
   $('#modal').addEventListener('click', function (e) { if (e.target === e.currentTarget) closeModal(); });
   document.addEventListener('keydown', function (e) {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target.getAttribute && e.target.getAttribute('data-act') === 'plan-more') { e.preventDefault(); e.target.click(); return; }
     if (e.key !== 'Escape') return;
     if (!$('#modal').hidden) closeModal();
     else if (!$('#sheet').hidden) closeTikTok();

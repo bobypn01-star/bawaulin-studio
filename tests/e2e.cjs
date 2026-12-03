@@ -253,8 +253,96 @@ async function demoTests(browser) {
   await page.keyboard.press('Escape');
   await page.waitForSelector('#sheet', { state: 'hidden' });
 
+  // ===== Rencana berikutnya =====
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(BASE + '?demo=1&r=5#review');
+  await page.waitForSelector('#planSection');
+  await page.locator('#planSection').scrollIntoViewIfNeeded();
+  await page.waitForSelector('#planSection .plan[data-plan="17"] .plan-thumb img');
+  await page.waitForSelector('#planSection .plan[data-plan="18"] .plan-thumb img');
+  const ps = await page.locator('#planSection').textContent();
+  assert.ok(/Kalau tidak dinilai sampai sesi dimulai, rencana dipakai apa adanya\./.test(ps));
+  assert.ok(/#17 · Sesi Jumat 01\.05/.test(ps), ps);
+  assert.ok(/2 perlu dinilai/.test(ps));
+  assert.ok(/Gaya: layar ponsel · Suara: Gadis \(wanita\)/.test(ps));
+  // konsep bisa dibuka, alur adegan bisa dibuka
+  assert.ok(await page.locator('.plan[data-plan="17"] .plan-concept.clamp').count() === 1);
+  await page.click('.plan[data-plan="17"] .plan-concept');
+  assert.ok(await page.locator('.plan[data-plan="17"] .plan-concept.clamp').count() === 0);
+  await page.click('.plan[data-plan="17"] details summary');
+  assert.ok(await page.locator('.plan[data-plan="17"] .scenes li').count() === 4);
+  assert.ok(/Bagi rata di bawaulin/.test(await page.locator('.plan[data-plan="17"] .scenes').textContent()));
+  await page.locator('#planSection').scrollIntoViewIfNeeded();
+  await page.evaluate(() => { const el = document.querySelector('#planSection'); window.scrollBy(0, el.getBoundingClientRect().top - 70); });
+  await shot(page, 'rencana.png');
+  // perbesar gambar
+  await page.click('.plan[data-plan="18"] .plan-thumb');
+  await page.waitForSelector('#modal:not([hidden]) img');
+  await page.click('#modalClose');
+  // setujui #17
+  await page.click('.plan[data-plan="17"] [data-act="plan-approve"]');
+  await page.waitForSelector('.plan[data-plan="17"] [data-act="plan-undo"]');
+  let plan = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text));
+  assert.strictEqual(plan[0].status, 'disetujui');
+  assert.strictEqual(plan[0].dinilai, '2026-12-03T10:00:00+07:00');
+  assert.strictEqual(plan[0].pilihan_pemilik, null);
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: setujui rencana #17');
+  // tolak #18 -> lembar bawah dengan pilihan wajib
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.click('.plan[data-plan="18"] [data-act="plan-reject"]');
+  await page.waitForSelector('#planForm');
+  const psub = page.locator('#planSubmit');
+  assert.strictEqual(await psub.isDisabled(), true, 'tanpa pilihan -> mati');
+  await page.click('#planForm .radio-row:has(input[value="ganti_konsep"])');
+  assert.strictEqual(await psub.isDisabled(), true, 'ganti konsep tanpa catatan -> mati');
+  assert.ok(/Tulis catatan/.test(await page.locator('#planErr').textContent()));
+  await page.click('#planForm .radio-row:has(input[value="ganti_ide"])');
+  assert.strictEqual(await psub.isDisabled(), false, 'ganti ide boleh tanpa catatan');
+  await page.click('#planForm .radio-row:has(input[value="ganti_konsep"])');
+  await page.fill('#planNote', 'Pakai cerita kos-kosan | jangan restoran');
+  assert.strictEqual(await psub.isDisabled(), false);
+  await page.waitForTimeout(300);
+  await shot(page, 'rencana-tolak.png');
+  await psub.click();
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('.plan[data-plan="18"] .note-rev');
+  plan = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text));
+  assert.strictEqual(plan[1].status, 'ditolak');
+  assert.strictEqual(plan[1].pilihan_pemilik, 'ganti_konsep');
+  assert.strictEqual(plan[1].catatan_pemilik, 'Pakai cerita kos-kosan / jangan restoran');
+  assert.strictEqual(plan[1].dinilai, '2026-12-03T10:00:00+07:00');
+  assert.strictEqual(plan[1].konsep, JSON.parse(fs.readFileSync(path.join(ROOT, 'demo/produksi/rencana.json'), 'utf8'))[1].konsep, 'kolom lain tidak berubah');
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: tolak rencana #18');
+  assert.ok(/sudah dinilai/.test(await page.locator('#planSection .card-head').textContent()));
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.evaluate(() => { const el = document.querySelector('.plan[data-plan="18"]'); window.scrollBy(0, el.getBoundingClientRect().top - 70); });
+  await shot(page, 'rencana-dinilai.png');
+  // batalkan penilaian #17 (dua ketukan)
+  await page.click('.plan[data-plan="17"] [data-act="plan-undo"]');
+  await page.click('.plan[data-plan="17"] [data-act="plan-undo"]');
+  await page.waitForSelector('.plan[data-plan="17"] [data-act="plan-approve"]');
+  plan = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text));
+  assert.strictEqual(plan[0].status, 'usulan');
+  assert.strictEqual(plan[0].dinilai, null);
+  // 360 px
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.waitForTimeout(200);
+  await layoutChecks(page, '360px/rencana');
+  await page.evaluate(() => { const el = document.querySelector('#planSection'); window.scrollBy(0, el.getBoundingClientRect().top - 70); });
+  await shot(page, 'rencana-360.png');
+
+  // keadaan kosong bila rencana.json tidak ada
+  const p2 = await ctx.newPage();
+  await p2.clock.setFixedTime(NOW);
+  await p2.route('**/demo/produksi/rencana.json', (r) => r.fulfill({ status: 404, body: '' }));
+  await p2.goto(BASE + '?demo=1&r=6#review');
+  await p2.waitForSelector('#planSection .empty');
+  assert.ok(/Rencana dibuat di akhir setiap sesi produksi\./.test(await p2.locator('#planSection').textContent()));
+  await p2.close();
+
   await ctx.close();
-  return errors;
+  return errors.filter((e) => !/rencana\.json.*404|status of 404/.test(e));
 }
 
 async function tokenTests(browser) {
@@ -295,6 +383,8 @@ async function tokenTests(browser) {
       if (h.accept === 'application/vnd.github.raw') {
         const f = path.join(ROOT, 'demo/hasil', p);
         if (u.searchParams.get('ref') === 'hasil' && fs.existsSync(f)) return route.fulfill({ status: 200, headers: cors, body: fs.readFileSync(f) });
+        const fm = path.join(ROOT, 'demo', p);
+        if (u.searchParams.get('ref') === 'main' && fs.existsSync(fm)) return route.fulfill({ status: 200, headers: cors, body: fs.readFileSync(fm) });
         return route.fulfill({ status: 404, headers: cors, body: '{}' });
       }
       const f = files[p];
@@ -335,6 +425,12 @@ async function tokenTests(browser) {
   await page.click('#tokenForm [type="submit"]');
   await page.waitForSelector('#view-review:not([hidden]) .vcard[data-no="15"] .media img');
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('studio-bawaulin-token')), 'github_pat_TEST');
+
+  // gambar rencana diambil lewat API (ref=main, raw)
+  await page.locator('#planSection').scrollIntoViewIfNeeded();
+  await page.waitForSelector('#planSection .plan[data-plan="17"] .plan-thumb img');
+  assert.ok(log.some((l) => /^GET produksi\/rencana\/17-bayar-patungan-qris\.jpg main/.test(l)), 'preview via API ref=main');
+  await page.evaluate(() => window.scrollTo(0, 0));
 
   // muat ulang pakai ETag -> 304
   await page.click('#btnRefresh');
