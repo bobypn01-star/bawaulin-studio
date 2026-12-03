@@ -1,0 +1,13 @@
+{
+  "name": "Studio bawaulin — papan pos jalur",
+  "mode": "operate",
+  "source": "css/app.css",
+  "fonts": { "ui": "Barlow 400/500/600/700", "sign": "Barlow Semi Condensed 700" },
+  "color": {
+    "dark": { "bg": "#0b110e", "surface": "#141d18", "surface2": "#1b2620", "surface3": "#243129", "line": "#2a3830", "text": "#edf2ee", "text2": "#bccac1", "text3": "#93a399", "accent": "#f97316", "onAccent": "#1b0c02", "accentText": "#fb9a52", "ok": "#7fd39c", "wait": "#f2c45a", "rev": "#f4846c", "tiktok": "#9fd8e6" },
+    "light": { "bg": "#f1f4ef", "surface": "#ffffff", "text": "#12201a", "text2": "#364740", "text3": "#536259", "accentText": "#a33d08", "ok": "#1d6b3d", "wait": "#845900", "rev": "#a8361f", "tiktok": "#1f5f70" }
+  },
+  "radius": { "card": 14, "control": 10, "ticket": 12 },
+  "touchTarget": 44,
+  "signature": "Keputusan hari ini (pos bertenggat di garis jalur) + tiket dua slot tayang"
+}

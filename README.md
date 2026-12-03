@@ -28,24 +28,27 @@ Tombol **Keluar** di Pengaturan menghapus token dari HP.
 - **iPhone (Safari):** tombol Bagikan → **Tambah ke Layar Utama**.
 
 ## Cara kerja
-Navigasi bawah: **Review · Produksi · Jadwal · Revisi · Akun**.
+Navigasi bawah: **Hari ini · Produksi · Jadwal · Revisi · Akun**.
 
 | Layar | Isi |
 |---|---|
-| Review (beranda) | Kartu video ⏳: poster besar, putar (video baru diunduh saat diketuk), caption, **Acc** / **Revisi** (catatan wajib). Setelah di-acc, kartu menampilkan tombol **Posting ke TikTok**. |
-| Produksi | Kartu **Status produksi** (sesi berikutnya Sen–Jum 01.05 & 06.05 WIB, antrean, terakhir selesai, gagal/dipindah) dan **Rencana berikutnya** dari `produksi/rencana.json`: Setujui / Tolak (ganti konsep → pilih satu dari galeri `alternatif` atau "Tidak ada yang cocok" + catatan; ganti ide), `sesi` boleh "YYYY-MM-DD HH.MM" atau ISO, bisa dibatalkan selama belum dibuat (commit "Studio: setujui rencana #17" / "Studio: tolak rencana #17"). |
-| Jadwal | Antrean Instagram ✅ dengan perkiraan slot 11.22 & 19.22 WIB (+ Batalkan acc, status TikTok), bagian TikTok (diminta + riwayat), daftar sudah tayang (tautan IG, views, status TikTok). |
-| Revisi | Video ❌ beserta catatannya; riwayat "revisi selesai". |
-| Akun | Kartu Akun TikTok (Hubungkan / ganti lewat Composio), token GitHub (simpan/keluar), panduan token, mode demo. |
-| Panel TikTok | Lembar bawah sesuai pedoman UX Content Posting API: akun kreator, caption bisa diedit (maks. 2200), privasi wajib tanpa default, Komentar/Duet/Stitch, pengungkapan konten komersial, teks persetujuan. Menambah entri `"diminta"` ke `produksi/tiktok-antrean.json` (commit "Studio: TikTok #15"). Selama aplikasi belum lolos audit (`aplikasi_teraudit: false`) tombolnya "Kirim ke draf TikTok"; entri berstatus `"draf"` menampilkan Salin caption · Buka TikTok · Sudah saya posting (→ `"tayang"`, commit "Studio: TikTok tayang #31"). |
+| Hari ini | **Keputusan hari ini** (video perlu acc + rencana perlu dinilai, urut tenggat), **tiket dua slot tayang berikutnya** (IG + TikTok), kartu video: putar, caption, **Acc** / **Revisi** (catatan wajib, draf tersimpan di HP). Setelah Acc: slot tayangnya, "Kirim juga ke TikTok", dan **Urungkan** di pemberitahuan. |
+| Produksi | **Rencana sesi berikutnya** lebih dulu, dengan tenggat "Nilai sebelum … · X lagi": **Setujui rencana**, **N konsep lain** (galeri Pilihan 1–5 → "Pakai Pilihan N", atau "Tidak ada yang cocok" + catatan), **Ganti ide**; bisa diurungkan/diubah sampai sesi mulai. Lalu status produksi ringkas. |
+| Jadwal | Antrean Instagram dengan stempel slot 11.22 / 19.22 WIB (+ Batalkan acc), bagian TikTok (draf yang perlu kamu posting, antrean, riwayat), Sudah tayang (views, tautan IG, kirim/coba lagi ke TikTok). |
+| Revisi | Video ❌ dengan catatannya: **Ubah catatan** atau **Batalkan revisi**; riwayat revisi selesai. |
+| Akun | Akun TikTok (mode draf/otomatis), kunci GitHub, panduan, **Tampilan: Gelap / Terang / Ikuti HP**, mode demo. |
+| Panel TikTok | `aplikasi_teraudit: false` → **mode draf ringkas**: akun, pratinjau, caption, "Kirim ke draf TikTok" + catatan apa yang dipilih nanti di aplikasi TikTok. `true` → form lengkap sesuai pedoman UX Content Posting API (info kreator, caption ≤ 2200, privasi wajib tanpa bawaan, Komentar/Duet/Stitch, pengungkapan komersial + label, persetujuan Musik/Konten Bermerek). |
 
-Acc/revisi mengubah satu baris `POSTING.md` lewat GitHub API (commit "Studio: acc #15" / "Studio: revisi #15");
-bila berkas berubah bersamaan (409), aplikasi mengambil ulang dan mencoba sekali lagi.
-Tarik layar ke bawah atau ketuk ikon muat ulang. `sw.js` hanya meng-cache cangkang aplikasi (termasuk font).
+Penulisan ke `bawaulin-konten` lewat GitHub Contents API (PUT + sha; bila 409, ambil ulang dan coba sekali lagi).
+Commit: "Studio: acc #15", "Studio: batal acc #15", "Studio: revisi #15", "Studio: batal revisi #15",
+"Studio: setujui rencana #17", "Studio: tolak rencana #17" (ganti konsep/ide), "Studio: batal nilai rencana #17",
+"Studio: TikTok #15", "Studio: batal TikTok #15", "Studio: TikTok tayang #9".
+`sw.js` hanya meng-cache cangkang aplikasi (termasuk font), jaringan dulu.
 
-Desain: gaya Dark Mode (OLED) dengan warna merek, font Plus Jakarta Sans (self-host, lisensi OFL di `fonts/OFL.txt`),
-ikon SVG bergaya Lucide, target sentuh ≥ 44 px, kontras AA, mendukung `prefers-reduced-motion`.
-Screenshot sebelum rombak ada di `docs/screenshots/sebelum/`.
+Desain: "papan pos jalur" — lihat `DESIGN.md`, `PRODUCT.md`, dan catatan rombak `docs/REDESIGN.md`.
+Huruf Barlow (self-host, lisensi OFL di `fonts/OFL.txt`), ikon SVG, target sentuh ≥ 44 px, kontras AA,
+fokus terkunci di sheet/modal, mendukung `prefers-reduced-motion`.
+Screenshot sebelum rombak ada di `docs/screenshots/sebelum-v2/` (dan versi lebih lama di `sebelum/`).
 
 ## Pengembangan
 ```sh
@@ -56,4 +59,4 @@ python3 tools/make_icons.py      # buat ulang ikon
 tools/make_demo_media.sh         # buat ulang video demo (ffmpeg)
 ```
 
-![Review](docs/screenshots/review.png)
+![Hari ini](docs/screenshots/review.png)

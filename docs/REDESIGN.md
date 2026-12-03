@@ -1,0 +1,88 @@
+# Rombak Studio bawaulin — 2026-12-03
+
+Skor critique **23 → 32 / 40** (`docs/critique-2026-12-03.md` → `docs/critique-2026-12-03-sesudah.md`).
+Detektor Impeccable: 36 temuan → **0** (kelima tab, 390 & 360 px).
+Screenshot sebelum: `docs/screenshots/sebelum-v2/` · sesudah: `docs/screenshots/`.
+
+Pemilik tidak bisa ditanya selama sesi; semua keputusan di bawah diambil sendiri berdasarkan brief.
+
+## Alur Impeccable yang dijalankan
+1. `init` → `PRODUCT.md` (jawaban wawancara dari brief, sebagai simulated user).
+2. new-work (dunia visual pengganti): `concept-seed --scope direction --mode operate` berjalan **degraded**
+   (layanan roll tidak terjangkau, tanpa challenger). Arah yang ditetapkan roll = kandidat ke-3 dari daftar:
+   **papan pos jalur pendakian**. Kontrak arah di `.impeccable/surfaces/index-html.md`. Tanpa halaman keputusan
+   (tidak ada yang bisa menjawab) dan tanpa comp (permukaan Operate = code-led).
+3. Bangun → `audit` (kontras token, target sentuh, fokus, detektor) → `polish` → `critique` ulang.
+4. Reviewer akhir dan documenter dijalankan dalam konteks yang sama (bukan sub-agen segar) — dicatat jujur di sini.
+
+## Keputusan desain
+- **Dunia:** papan pos jalur pendakian di basecamp — hari kerja konten dibaca sebagai pos bertenggat
+  (sekarang → sesi produksi 01.05/06.05 → slot 11.22 → slot 19.22). Dasar hijau-hutan sangat gelap, bukan abu netral.
+- **Ciri khas (satu, berguna):** kotak **Keputusan hari ini** — video perlu acc + rencana perlu dinilai,
+  diurutkan menurut tenggat (video: slot yang akan diisinya; rencana: jam sesi), amber bila < 3 jam,
+  ditandai penanda pos di garis jalur bertitik. Didampingi **tiket slot** dua tayang berikutnya (IG + TikTok).
+- **Huruf:** Barlow (teks/UI) + Barlow Semi Condensed 700 (angka jam di tiket & tenggat), OFL, self-host di
+  `fonts/` hanya subset latin (`fonts/OFL.txt`). Plus Jakarta Sans dihapus. Barlow berakar dari huruf rambu jalan —
+  cocok untuk dunia rambu/pos, tabular, sangat terbaca.
+- **Warna:** oranye `#f97316` hanya untuk aksi utama (Acc, Setujui, Kirim, Pakai konsep) dan fokus; status memakai
+  hijau lumut / amber / merah bata / biru es (TikTok). Merah hanya untuk Revisi dan Ganti ide.
+- **Tema:** gelap bawaan; Akun → Tampilan: Gelap / Terang / Ikuti HP (disimpan di HP, diterapkan sebelum render).
+- **Tab:** "Review" diganti label **Hari ini** (kunci URL `#review` tetap; tautan lama tetap berfungsi).
+
+## Keputusan data (format tidak berubah)
+- POSTING.md, STATUS.md, rencana.json, tiktok-antrean.json, tiktok-creator.json: kolom/kunci sama; PUT + sha + coba ulang 409 tetap.
+- "Ganti konsep" (pilih alternatif) tetap ditulis sebagai `status: "ditolak"`, `pilihan_pemilik: "ganti_konsep"`,
+  `alternatif_dipilih` — hanya bahasanya di UI yang positif ("Pakai Pilihan 3"). Pesan commit tetap "Studio: tolak rencana #N".
+- **Mode draf TikTok** menulis entri dengan kunci yang sama, tetapi `privacy_level: null` dan izin/pengungkapan `false`
+  (TikTok mengabaikannya untuk draf). ⚠️ Pastikan pekerja posting menerima `null` saat `aplikasi_teraudit=false`.
+- Commit baru: "Studio: batal revisi #N" (Revisi → ⏳, catatan revisi dikosongkan).
+- Catatan revisi yang belum dikirim disimpan di localStorage (`studio-bawaulin-revdraft`), tema di `studio-bawaulin-theme`.
+- PWA: `sw.js` versi `studio-v11`, network-first `cache:'no-cache'`, daftar shell memakai font Barlow.
+
+## Pemetaan 32 temuan critique
+| ID | Status | Perbaikan |
+|---|---|---|
+| F1 | ✅ | Baris Sudah tayang punya baris TikTok: Kirim / Coba lagi (gagal) / Batalkan / Selesaikan / Tayang |
+| F2 | ✅ | Mode draf: akun, pratinjau, caption, "Kirim ke draf TikTok" + catatan apa yang dipilih nanti; mode teraudit = form lengkap; privasi tak ditampilkan untuk entri draf |
+| F3 | ✅ | Kartu rencana: Setujui (oranye) · "5 konsep lain" · Ganti ide (satu-satunya merah); sheet "Pakai Pilihan N" |
+| F4 | ✅ | Produksi: rencana di atas, status produksi ringkas di bawah |
+| F5 | ✅ | "Nilai sebelum besok 01.05 WIB · 15 jam lagi", amber < 3 jam |
+| F6 | ✅ | Toast "Urungkan" setelah Acc/Revisi/rencana/TikTok + "Batalkan acc" di kartu |
+| F7 | ✅ | Kartu acc: "Tayang di Instagram besok 11.22 WIB" |
+| F8 | ✅ | Toast di atas tab bar, ditutup saat sheet/modal dibuka, durasi mengikuti panjang teks, tombol tutup |
+| F9 | ✅ | Revisi: "Ubah catatan" dan "Batalkan revisi" |
+| F10 | ✅ | "Batalkan TikTok", "Batalkan acc", "Batalkan revisi", "Batalkan penilaian" |
+| F11 | ✅ | Satu baris TikTok ringkas; draf hanya di bagian TikTok; riwayat dilipat |
+| F12 | ✅ | Antrean ide: 2 berikutnya berjudul + "+3 ide lagi" |
+| F13 | ✅ | Akun: bahasa biasa ("kunci GitHub", "Mode draf"), Composio & izin di "Cara menghubungkan & detail teknis" |
+| F14 | ✅ | Galat tanpa nama berkas/teks API mentah, selalu dengan langkah berikutnya; alasan gagal TikTok diterjemahkan |
+| F15 | ✅ | 401 → "Buka tab Akun" |
+| F16 | ✅ | Track subtitle `default=false` |
+| F17 | ✅ | Tumpukan lapisan: fokus pindah, terkunci (Tab), kembali ke pemicu; modal di atas sheet didukung |
+| F18 | ✅ | Pilihan terpilih tampil penuh dengan gambar besar + "Perbesar" ke modal |
+| F19 | ✅ | Tidak ada galat merah sebelum mencoba kirim; petunjuk abu |
+| F20 | ✅ | Baris alasan di bawah tombol nonaktif (TikTok & rencana) |
+| F21 | ✅ | Stat tile dihapus |
+| F22 | ✅ | Satu pemformat waktu: "Besok 11.22 WIB" / "Kamis, 4 Des 11.22 WIB" |
+| F23 | ✅ | Kosakata: Menunggu acc · Acc · Revisi · Tayang; rencana: Perlu dinilai · Disetujui · Konsep/Ide diganti |
+| F24 | ✅ | "Pilihan 1–5", "Gaya: …", "Ide:" |
+| F25 | ✅ | Tombol "Baca selengkapnya" (aria-expanded) |
+| F26 | ◐ | Poster maks. 42vh; baris Keputusan meloncat ke kartu. Acc pertama masih di bawah lipatan (lihat Lanjutan) |
+| F27 | ✅ | Label tab 13 px, lencana 12–13 px, teks kecil ≥ 13 px |
+| F28 | ◐ | Label jujur + ikon tautan luar + langkah tertulis; belum ada deep link aplikasi |
+| F29 | ✅ | Dunia "papan pos jalur", Keputusan hari ini + tiket slot, Barlow |
+| F30 | ✅ | "Kirim juga ke TikTok" langsung di kartu setelah Acc |
+| F31 | ✅ | h1 → h2 (Keputusan, Slot, Video menunggu acc) → h3; diuji otomatis |
+| F32 | ✅ | Tidak ada garis samping; catatan berupa latar berwarna penuh |
+
+## Uji
+`node tests/unit.cjs` dan `node tests/e2e.cjs` lulus tanpa error konsol: mode demo & token tiruan (409 + coba ulang),
+semua tab di 360×780 / 390×844 / 430×900, acc + urungkan, revisi (buat / urungkan / ubah / batalkan),
+rencana (setujui + urungkan / Pilihan N / tidak ada yang cocok + catatan / ganti ide / batalkan penilaian),
+panel TikTok mode draf (demo) dan mode lengkap (token, kreator teraudit), fokus terkunci & kembali, tema terang.
+
+## Lanjutan (bila ada sesi berikutnya)
+1. Konfirmasi pekerja posting TikTok menerima `privacy_level: null` untuk entri draf (atau ubah ke nilai yang diharapkannya).
+2. Pertimbangkan versi ringkas kotak Keputusan (dilipat setelah dibaca) agar Acc video pertama terlihat tanpa gulir (F26).
+3. Deep link aplikasi TikTok (F28) bila ada skema yang andal untuk Android & iOS.
+4. Critique segar oleh penilai lain untuk mengonfirmasi skor 32/40; uji tema terang di HP nyata.
