@@ -145,7 +145,8 @@ code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em;
 
 /* ===== Tata letak ===== */
 main { display: block; max-width: 640px; margin: 0 auto; padding: 16px 16px 8px; outline: none; }
-.view { display: flex; flex-direction: column; gap: 14px; }
+.view, .stack { display: flex; flex-direction: column; gap: 14px; }
+.stack > .section-head:first-child { margin-top: 0; }
 .page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 4px 2px 2px; }
 .page-head h1 { font-size: 26px; font-weight: 700; letter-spacing: -.01em; }
 .page-sub { margin-top: 4px; color: var(--text-2); font-size: 15px; }

@@ -319,7 +319,7 @@
       if (!wasRev) undo = { label: 'Urungkan', fn: function () { doAction(no, 'unrev', null, { quiet: true }); } };
     } else if (kind === 'unrev') {
       msg = 'Studio: batal revisi #' + no;
-      fn = function (t) { return MD.setAcc(t, no, 'wait'); };
+      fn = function (t) { return MD.setAcc(t, no, 'wait', ''); }; // catatan revisi ikut dihapus
       okText = 'Revisi #' + no + ' dibatalkan. Video kembali ke Hari ini untuk diputuskan.';
     } else {
       msg = 'Studio: batal acc #' + no;
@@ -453,14 +453,15 @@
   }
 
   /* ===== Lapisan (sheet & modal): fokus dipindah, dikunci, dan dikembalikan ===== */
-  var layer = { el: null, back: null };
+  var layers = []; // tumpukan {el, back}: modal bisa dibuka di atas sheet
+  function topLayer() { return layers.length ? layers[layers.length - 1].el : null; }
   function focusables(root) {
     return $$('a[href], button:not([disabled]), input:not([disabled]), textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])', root)
       .filter(function (n) { return n.offsetParent !== null || n === document.activeElement; });
   }
   function openLayer(el, first) {
-    if (!layer.el) layer.back = document.activeElement;
-    layer.el = el;
+    layers = layers.filter(function (l) { return l.el !== el; });
+    layers.push({ el: el, back: document.activeElement });
     el.hidden = false;
     document.body.style.overflow = 'hidden';
     hideToast();
@@ -469,21 +470,24 @@
   }
   function closeLayer(el) {
     el.hidden = true;
-    if (layer.el === el) {
-      layer.el = null;
-      document.body.style.overflow = '';
-      var b = layer.back; layer.back = null;
-      if (b && b.isConnected) b.focus({ preventScroll: true });
-      else { var m = $('#main'); if (m) m.focus({ preventScroll: true }); }
-    }
+    var i = -1;
+    layers.forEach(function (l, k) { if (l.el === el) i = k; });
+    if (i < 0) return;
+    var b = layers[i].back;
+    layers = layers.filter(function (l, k) { return k !== i; });
+    if (!layers.length) document.body.style.overflow = '';
+    if (b && b.isConnected && b.offsetParent !== null) b.focus({ preventScroll: true });
+    else if (layers.length) { var f = focusables(topLayer())[0]; if (f) f.focus({ preventScroll: true }); }
+    else { var m = $('#main'); if (m) m.focus({ preventScroll: true }); }
   }
   document.addEventListener('keydown', function (e) {
-    if (e.key !== 'Tab' || !layer.el || layer.el.hidden) return;
-    var f = focusables(layer.el);
+    var top = topLayer();
+    if (e.key !== 'Tab' || !top || top.hidden) return;
+    var f = focusables(top);
     if (!f.length) return;
     var a = f[0], z = f[f.length - 1];
-    if (e.shiftKey && (document.activeElement === a || !layer.el.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
-    else if (!e.shiftKey && (document.activeElement === z || !layer.el.contains(document.activeElement))) { e.preventDefault(); a.focus(); }
+    if (e.shiftKey && (document.activeElement === a || !top.contains(document.activeElement))) { e.preventDefault(); z.focus(); }
+    else if (!e.shiftKey && (document.activeElement === z || !top.contains(document.activeElement))) { e.preventDefault(); a.focus(); }
   });
 
   function openModal(row) {
@@ -1059,11 +1063,11 @@
   function planSectionHtml() {
     if (!state.plan.loaded) return '';
     var rows = planRows(), pending = pendingPlans().length;
-    var h = sectionHead('Rencana sesi berikutnya', 'list', rows.length ? countPill(pending ? pending + ' perlu dinilai' : 'sudah dinilai', pending ? 'wait' : 'ok') : '');
+    var h = '<section class="stack" id="planSection" aria-labelledby="planH">' + sectionHead('Rencana sesi berikutnya', 'list', rows.length ? countPill(pending ? pending + ' perlu dinilai' : 'sudah dinilai', pending ? 'wait' : 'ok') : '', null, 'planH');
     if (state.plan.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(state.plan.error) + '</div></div>';
-    if (!rows.length) return h + emptyHtml('clapper', 'Belum ada rencana', 'Rencana dibuat di akhir setiap sesi produksi.');
+    if (!rows.length) return h + emptyHtml('clapper', 'Belum ada rencana', 'Rencana dibuat di akhir setiap sesi produksi.') + '</section>';
     h += '<p class="section-sub">Tidak dinilai sampai sesi mulai? Rencana dipakai apa adanya.</p>';
-    return h + '<div class="list">' + rows.map(planCardHtml).join('') + '</div>';
+    return h + '<div class="list">' + rows.map(planCardHtml).join('') + '</div></section>';
   }
 
   function planMutate(no, fn, message) {
@@ -1248,8 +1252,8 @@
   function pageHead(title, sub, extra) {
     return '<header class="page-head"><div><h1>' + esc(title) + '</h1>' + (sub ? '<p class="page-sub">' + sub + '</p>' : '') + '</div>' + (extra || '') + '</header>';
   }
-  function sectionHead(title, ic, extra, id) {
-    return '<div class="section-head"' + (id ? ' id="' + id + '"' : '') + '><h2>' + (ic ? icon(ic) : '') + esc(title) + '</h2>' + (extra || '') + '</div>';
+  function sectionHead(title, ic, extra, id, hid) {
+    return '<div class="section-head"' + (id ? ' id="' + id + '"' : '') + '><h2' + (hid ? ' id="' + hid + '"' : '') + '>' + (ic ? icon(ic) : '') + esc(title) + '</h2>' + (extra || '') + '</div>';
   }
   function countPill(n, kind) { return '<span class="count-pill ' + (kind || '') + '">' + n + '</span>'; }
 
