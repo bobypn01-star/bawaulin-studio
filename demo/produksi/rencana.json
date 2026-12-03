@@ -2,14 +2,26 @@
   {
     "nomor": 17,
     "judul": "Bayar patungan pakai QRIS",
-    "sesi": "2026-12-04T01:05:00+07:00",
+    "sesi": "2026-12-04 01.05",
     "topik": "Fitur bayar patungan langsung lewat QRIS",
     "konsep": "Sekelompok teman selesai makan; satu orang membuka bawaulin, membagi struk, lalu masing-masing scan QRIS dan status langsung lunas. Ditutup dengan layar ringkasan yang rapi dan ajakan mencoba.",
     "uji_baris": [
-      { "narasi": "Makan bareng beres, tagihannya gimana?", "layar": "Foto meja makan + struk panjang" },
-      { "narasi": "Bagi rata di bawaulin, sekali ketuk.", "layar": "Rekaman layar: pilih anggota, bagi rata" },
-      { "narasi": "Tinggal scan QRIS, langsung lunas.", "layar": "Ponsel scan QRIS, centang hijau" },
-      { "narasi": "Coba sekarang di bawaulin.cash", "layar": "Logo + URL" }
+      {
+        "narasi": "Makan bareng beres, tagihannya gimana?",
+        "layar": "Foto meja makan + struk panjang"
+      },
+      {
+        "narasi": "Bagi rata di bawaulin, sekali ketuk.",
+        "layar": "Rekaman layar: pilih anggota, bagi rata"
+      },
+      {
+        "narasi": "Tinggal scan QRIS, langsung lunas.",
+        "layar": "Ponsel scan QRIS, centang hijau"
+      },
+      {
+        "narasi": "Coba sekarang di bawaulin.cash",
+        "layar": "Logo + URL"
+      }
     ],
     "jalur": "layar ponsel",
     "alasan_gaya": "Dua video terakhir memakai foto + teks besar; layar ponsel menunjukkan fitur dengan jelas.",
@@ -19,7 +31,105 @@
     "catatan_pemilik": "",
     "pilihan_pemilik": null,
     "dibuat_oleh": "sesi produksi 2026-12-03 06.05",
-    "dinilai": null
+    "dinilai": null,
+    "alternatif": [
+      {
+        "id": "a1",
+        "judul": "Kasir bingung, kamu santai",
+        "konsep": "Sudut pandang kasir yang heran rombongan bayar cepat lewat QRIS.",
+        "jalur": "layar ponsel",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: kasir bingung, kamu santai.",
+            "layar": "Adegan pembuka layar ponsel"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/17-bayar-patungan-qris-a1.jpg"
+      },
+      {
+        "id": "a2",
+        "judul": "Stopwatch patungan",
+        "konsep": "Hitung mundur 10 detik: semua lunas sebelum waktu habis.",
+        "jalur": "kinetik tipografi",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Ardi (pria)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: stopwatch patungan.",
+            "layar": "Adegan pembuka kinetik tipografi"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/17-bayar-patungan-qris-a2.jpg"
+      },
+      {
+        "id": "a3",
+        "judul": "Struk sepanjang meja",
+        "konsep": "Struk super panjang digulung, lalu satu ketukan membagi rata.",
+        "jalur": "foto + teks besar",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: struk sepanjang meja.",
+            "layar": "Adegan pembuka foto + teks besar"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/17-bayar-patungan-qris-a3.jpg"
+      },
+      {
+        "id": "a4",
+        "judul": "Sebelum vs sesudah",
+        "konsep": "Kiri: hitung manual ribet; kanan: bawaulin + QRIS beres.",
+        "jalur": "layar terbagi",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Ardi (pria)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: sebelum vs sesudah.",
+            "layar": "Adegan pembuka layar terbagi"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/17-bayar-patungan-qris-a4.jpg"
+      },
+      {
+        "id": "a5",
+        "judul": "Wawancara jalanan",
+        "konsep": "Tanya teman: \"Cara bayar patungan kalian gimana?\" lalu tunjukkan cara bawaulin.",
+        "jalur": "ilustrasi datar",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: wawancara jalanan.",
+            "layar": "Adegan pembuka ilustrasi datar"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/17-bayar-patungan-qris-a5.jpg"
+      }
+    ],
+    "alternatif_dipilih": null
   },
   {
     "nomor": 18,
@@ -28,9 +138,18 @@
     "topik": "Pengingat otomatis untuk teman yang belum bayar",
     "konsep": "Grup chat sepi saat ditagih. bawaulin mengirim pengingat sopan secara otomatis, teman membayar tanpa canggung.",
     "uji_baris": [
-      { "narasi": "Nagih teman itu canggung.", "layar": "Grup chat, pesan tagihan tak dibalas" },
-      { "narasi": "Biar bawaulin yang ingatkan.", "layar": "Notifikasi pengingat muncul" },
-      { "narasi": "Semua bayar, pertemanan aman.", "layar": "Daftar anggota semua lunas" }
+      {
+        "narasi": "Nagih teman itu canggung.",
+        "layar": "Grup chat, pesan tagihan tak dibalas"
+      },
+      {
+        "narasi": "Biar bawaulin yang ingatkan.",
+        "layar": "Notifikasi pengingat muncul"
+      },
+      {
+        "narasi": "Semua bayar, pertemanan aman.",
+        "layar": "Daftar anggota semua lunas"
+      }
     ],
     "jalur": "ilustrasi datar",
     "alasan_gaya": "Ilustrasi cocok untuk emosi canggung tanpa wajah asli.",
@@ -40,6 +159,104 @@
     "catatan_pemilik": "",
     "pilihan_pemilik": null,
     "dibuat_oleh": "sesi produksi 2026-12-03 06.05",
-    "dinilai": null
+    "dinilai": null,
+    "alternatif": [
+      {
+        "id": "a1",
+        "judul": "Notifikasi yang sopan",
+        "konsep": "Close-up notifikasi pengingat yang ramah, teman langsung bayar.",
+        "jalur": "layar ponsel",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Ardi (pria)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: notifikasi yang sopan.",
+            "layar": "Adegan pembuka layar ponsel"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/18-pengingat-utang-a1.jpg"
+      },
+      {
+        "id": "a2",
+        "judul": "Grup chat hening",
+        "konsep": "Animasi jangkrik di grup chat, lalu pengingat otomatis memecah sunyi.",
+        "jalur": "ilustrasi datar",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: grup chat hening.",
+            "layar": "Adegan pembuka ilustrasi datar"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/18-pengingat-utang-a2.jpg"
+      },
+      {
+        "id": "a3",
+        "judul": "Kalender jatuh tempo",
+        "konsep": "Tanggal jatuh tempo berputar, pengingat muncul tepat waktu.",
+        "jalur": "kinetik tipografi",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Ardi (pria)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: kalender jatuh tempo.",
+            "layar": "Adegan pembuka kinetik tipografi"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/18-pengingat-utang-a3.jpg"
+      },
+      {
+        "id": "a4",
+        "judul": "Teman lupa, bukan nakal",
+        "konsep": "Narasi empatik: orang lupa, bawaulin yang ingatkan.",
+        "jalur": "foto + teks besar",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: teman lupa, bukan nakal.",
+            "layar": "Adegan pembuka foto + teks besar"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/18-pengingat-utang-a4.jpg"
+      },
+      {
+        "id": "a5",
+        "judul": "Hitungan utang kecil",
+        "konsep": "Utang kecil menumpuk jadi besar; pengingat mencegahnya.",
+        "jalur": "layar terbagi",
+        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "suara": "Ardi (pria)",
+        "uji_ringkas": [
+          {
+            "narasi": "Pembuka: hitungan utang kecil.",
+            "layar": "Adegan pembuka layar terbagi"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": "rencana/18-pengingat-utang-a5.jpg"
+      }
+    ],
+    "alternatif_dipilih": null
   }
 ]

@@ -262,7 +262,8 @@ async function demoTests(browser) {
   await page.waitForSelector('#planSection .plan[data-plan="18"] .plan-thumb img');
   const ps = await page.locator('#planSection').textContent();
   assert.ok(/Kalau tidak dinilai sampai sesi dimulai, rencana dipakai apa adanya\./.test(ps));
-  assert.ok(/#17 · Sesi Jumat 01\.05/.test(ps), ps);
+  assert.ok(/#17 · Sesi Jumat 01\.05/.test(ps), ps); // format "YYYY-MM-DD HH.MM"
+  assert.ok(/#18 · Sesi Jumat 01\.05/.test(ps), ps); // format ISO +07:00
   assert.ok(/2 perlu dinilai/.test(ps));
   assert.ok(/Gaya: layar ponsel · Suara: Gadis \(wanita\)/.test(ps));
   // konsep bisa dibuka, alur adegan bisa dibuka
@@ -293,27 +294,65 @@ async function demoTests(browser) {
   await page.waitForSelector('#planForm');
   const psub = page.locator('#planSubmit');
   assert.strictEqual(await psub.isDisabled(), true, 'tanpa pilihan -> mati');
-  await page.click('#planForm .radio-row:has(input[value="ganti_konsep"])');
-  assert.strictEqual(await psub.isDisabled(), true, 'ganti konsep tanpa catatan -> mati');
-  assert.ok(/Tulis catatan/.test(await page.locator('#planErr').textContent()));
   await page.click('#planForm .radio-row:has(input[value="ganti_ide"])');
   assert.strictEqual(await psub.isDisabled(), false, 'ganti ide boleh tanpa catatan');
+  assert.strictEqual(await page.locator('#altField').isHidden(), true);
+  // ganti konsep -> galeri alternatif, wajib pilih satu
   await page.click('#planForm .radio-row:has(input[value="ganti_konsep"])');
+  await page.waitForSelector('#altField:not([hidden])');
+  assert.strictEqual(await page.locator('#altField .alt-card').count(), 5);
+  assert.strictEqual(await psub.isDisabled(), true, 'ganti konsep tanpa alternatif -> mati');
+  assert.ok(/Pilih salah satu alternatif/.test(await page.locator('#planErr').textContent()));
+  await page.waitForSelector('#altField .alt-card[data-alt="a1"] .alt-img img');
+  await page.click('#altField .alt-card[data-alt="a3"]');
+  assert.strictEqual(await psub.isDisabled(), false, 'alternatif dipilih, catatan opsional');
+  await page.waitForSelector('#altDetail:not([hidden])');
+  const det = await page.locator('#altDetail').textContent();
+  assert.ok(/Kalender jatuh tempo/.test(det) && /kinetik tipografi/.test(det) && /bawaulin\.cash/.test(det), det);
+  await page.$eval('.sheet-body', (b) => { b.scrollTop = document.querySelector('#altField').offsetTop - 60; });
+  await page.waitForTimeout(300);
+  await shot(page, 'rencana-alternatif.png');
+  await psub.click();
+  await page.waitForSelector('#sheet', { state: 'hidden' });
+  await page.waitForSelector('.plan[data-plan="18"] .alt-summary');
+  assert.ok(/Diganti ke: Kalender jatuh tempo/.test(await page.locator('.plan[data-plan="18"] .alt-summary').textContent()));
+  plan = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text));
+  assert.strictEqual(plan[1].status, 'ditolak');
+  assert.strictEqual(plan[1].pilihan_pemilik, 'ganti_konsep');
+  assert.strictEqual(plan[1].alternatif_dipilih, 'a3');
+  assert.strictEqual(plan[1].catatan_pemilik, '');
+  assert.strictEqual(plan[1].dinilai, '2026-12-03T10:00:00+07:00');
+  const fx = JSON.parse(fs.readFileSync(path.join(ROOT, 'demo/produksi/rencana.json'), 'utf8'));
+  assert.deepStrictEqual(plan[1].alternatif, fx[1].alternatif, 'alternatif tidak berubah');
+  assert.strictEqual(plan[1].konsep, fx[1].konsep, 'kolom lain tidak berubah');
+  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: tolak rencana #18');
+  // ubah pilihan: terisi ulang, lalu "Tidak ada yang cocok" -> catatan wajib
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.click('.plan[data-plan="18"] [data-act="plan-reject"]');
+  await page.waitForSelector('#planForm');
+  assert.strictEqual(await page.locator('#altField input[value="a3"]').isChecked(), true, 'pilihan sebelumnya terisi');
+  await page.click('#altField .alt-none');
+  assert.strictEqual(await psub.isDisabled(), true, 'tidak ada yang cocok tanpa catatan -> mati');
+  assert.ok(/Tulis catatan/.test(await page.locator('#planErr').textContent()));
   await page.fill('#planNote', 'Pakai cerita kos-kosan | jangan restoran');
   assert.strictEqual(await psub.isDisabled(), false);
+  await page.$eval('.sheet-body', (b) => { b.scrollTop = b.scrollHeight; });
   await page.waitForTimeout(300);
   await shot(page, 'rencana-tolak.png');
   await psub.click();
   await page.waitForSelector('#sheet', { state: 'hidden' });
-  await page.waitForSelector('.plan[data-plan="18"] .note-rev');
+  await page.waitForFunction(() => !document.querySelector('.plan[data-plan="18"] .alt-summary') && /kos-kosan/.test(document.querySelector('.plan[data-plan="18"] .note-rev').textContent));
   plan = await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text));
-  assert.strictEqual(plan[1].status, 'ditolak');
-  assert.strictEqual(plan[1].pilihan_pemilik, 'ganti_konsep');
+  assert.strictEqual(plan[1].alternatif_dipilih, null);
   assert.strictEqual(plan[1].catatan_pemilik, 'Pakai cerita kos-kosan / jangan restoran');
-  assert.strictEqual(plan[1].dinilai, '2026-12-03T10:00:00+07:00');
-  assert.strictEqual(plan[1].konsep, JSON.parse(fs.readFileSync(path.join(ROOT, 'demo/produksi/rencana.json'), 'utf8'))[1].konsep, 'kolom lain tidak berubah');
-  assert.strictEqual(await page.evaluate(() => window.__studio.state.src.commits.slice(-1)[0].message), 'Studio: tolak rencana #18');
   assert.ok(/sudah dinilai/.test(await page.locator('#planSection .card-head').textContent()));
+  // tampilkan lagi dengan alternatif untuk screenshot ringkasan
+  await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
+  await page.click('.plan[data-plan="18"] [data-act="plan-reject"]');
+  await page.click('#altField .alt-card[data-alt="a2"]');
+  await page.click('#planSubmit');
+  await page.waitForSelector('.plan[data-plan="18"] .alt-summary');
+  assert.strictEqual((await page.evaluate(() => JSON.parse(window.__studio.state.src.files['produksi/rencana.json'].text)))[1].alternatif_dipilih, 'a2');
   await page.waitForSelector('#toast', { state: 'hidden', timeout: 8000 });
   await page.evaluate(() => { const el = document.querySelector('.plan[data-plan="18"]'); window.scrollBy(0, el.getBoundingClientRect().top - 70); });
   await shot(page, 'rencana-dinilai.png');

@@ -797,18 +797,31 @@
     if (!Array.isArray(v)) throw new Error('rencana.json harus berupa array');
     return v;
   }
-  function sessionLabel(sesi) {
+  /* "2026-12-04 01.05" (WIB, format CLAUDE.md) atau ISO "2026-12-04T01:05:00+07:00" */
+  function parseSesi(sesi) {
+    var m = /^\s*(\d{4})-(\d{2})-(\d{2})[ T](\d{1,2})[.:](\d{2})(?::\d{2})?\s*(?:WIB)?\s*$/.exec(String(sesi || ''));
+    if (m) return MD.fromWib(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
     var d = new Date(sesi);
-    if (!sesi || isNaN(d.getTime())) return sesi ? 'Sesi ' + sesi : 'Sesi berikutnya';
+    return sesi && !isNaN(d.getTime()) ? d : null;
+  }
+  function sessionLabel(sesi) {
+    var d = parseSesi(sesi);
+    if (!d) return sesi ? 'Sesi ' + sesi : 'Sesi berikutnya';
     var w = MD.wib(d);
     return 'Sesi ' + HARI_PANJANG[w.dow] + ' ' + MD.timeLabel(d);
   }
   function planRows() {
     return (state.plan.list || []).filter(function (e) { return /^(usulan|disetujui|ditolak)$/.test(e.status || 'usulan'); })
       .slice().sort(function (a, b) {
-        var ta = new Date(a.sesi).getTime() || 0, tb = new Date(b.sesi).getTime() || 0;
+        var da = parseSesi(a.sesi), db = parseSesi(b.sesi);
+        var ta = da ? da.getTime() : 0, tb = db ? db.getTime() : 0;
         return ta - tb || (a.nomor || 0) - (b.nomor || 0);
       });
+  }
+  function findAlt(e, id) {
+    if (!e || !id || !Array.isArray(e.alternatif)) return null;
+    for (var i = 0; i < e.alternatif.length; i++) if (e.alternatif[i].id === id) return e.alternatif[i];
+    return null;
   }
   function findPlan(list, no) {
     for (var i = list.length - 1; i >= 0; i--) if (Number(list[i].nomor) === Number(no) && list[i].status !== 'dibuat') return list[i];
@@ -844,10 +857,14 @@
         '<button class="btn btn-ok" type="button" data-act="plan-approve"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Setujui') + '</button></div>';
     } else {
       if (st === 'ditolak') {
-        h += '<div class="note note-rev"><b>' + esc(PLAN_CHOICE[e.pilihan_pemilik] || 'Ditolak') + '</b>' + (e.catatan_pemilik ? '<br>' + esc(e.catatan_pemilik) : '') + '</div>';
+        var alt = findAlt(e, e.alternatif_dipilih);
+        h += '<div class="note note-rev"><b>' + esc(PLAN_CHOICE[e.pilihan_pemilik] || 'Ditolak') + '</b>' +
+          (alt ? '<div class="alt-summary">Diganti ke: <b>' + esc(alt.judul || alt.id) + '</b>' + (alt.jalur ? ' · ' + esc(alt.jalur) : '') + '</div>' : '') +
+          (e.catatan_pemilik ? '<div>' + esc(e.catatan_pemilik) + '</div>' : '') + '</div>';
       }
       h += '<div class="plan-judged small muted">' + (st === 'disetujui' ? 'Disetujui' : 'Ditolak') + (e.dinilai ? ' ' + esc(isoLabel(e.dinilai)) : '') + '</div>' +
-        '<div class="item-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="plan-undo"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan penilaian') + '</button></div>';
+        '<div class="item-actions">' + (st === 'ditolak' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="plan-reject"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Ubah pilihan</button>' : '') +
+        '<button class="btn btn-ghost btn-sm" type="button" data-act="plan-undo"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan penilaian') + '</button></div>';
     }
     return h + '</article>';
   }
@@ -879,7 +896,7 @@
     }, message).then(function (r) { state.plan.list = parsePlan(r.text); });
   }
 
-  function planAction(no, kind, choice, note) {
+  function planAction(no, kind, choice, note, altId) {
     var key = 'plan' + no;
     if (state.busy[key]) return Promise.resolve();
     state.busy[key] = true;
@@ -890,18 +907,23 @@
       fn = function (e) {
         if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat.');
         e.status = 'disetujui'; e.pilihan_pemilik = null; e.catatan_pemilik = ''; e.dinilai = MD.isoWib(now());
+        if ('alternatif_dipilih' in e || Array.isArray(e.alternatif)) e.alternatif_dipilih = null;
       };
     } else if (kind === 'reject') {
       msg = 'Studio: tolak rencana #' + no; ok = 'Rencana #' + no + ' ditolak — ' + (PLAN_CHOICE[choice] || '').toLowerCase() + '.';
+      if (altId) ok = 'Rencana #' + no + ' diganti ke alternatif ' + altId + '.';
       fn = function (e) {
         if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat.');
+        if (altId && !findAlt(e, altId)) throw new ApiError(0, 'Alternatif ' + altId + ' tidak ada lagi di rencana #' + no + '. Muat ulang.');
         e.status = 'ditolak'; e.pilihan_pemilik = choice; e.catatan_pemilik = MD.cleanNote(note || ''); e.dinilai = MD.isoWib(now());
+        if (choice === 'ganti_konsep' || 'alternatif_dipilih' in e || Array.isArray(e.alternatif)) e.alternatif_dipilih = choice === 'ganti_konsep' ? (altId || null) : null;
       };
     } else {
       msg = 'Studio: batal nilai rencana #' + no; ok = 'Penilaian rencana #' + no + ' dibatalkan.';
       fn = function (e) {
         if (e.status === 'dibuat') throw new ApiError(0, 'Rencana #' + no + ' sudah dibuat, penilaian tidak bisa dibatalkan.');
         e.status = 'usulan'; e.pilihan_pemilik = null; e.catatan_pemilik = ''; e.dinilai = null;
+        if ('alternatif_dipilih' in e || Array.isArray(e.alternatif)) e.alternatif_dipilih = null;
       };
     }
     return planMutate(no, fn, msg).then(function () {
@@ -911,39 +933,99 @@
     }).then(function () { delete state.busy[key]; render(); });
   }
 
+  function altCardHtml(no, a) {
+    var prev = a.preview ? MD.resolveRepoPath('produksi', a.preview) : '';
+    return '<label class="alt-card" data-alt="' + esc(a.id) + '"><input type="radio" name="alt" value="' + esc(a.id) + '">' +
+      (prev ? '<span class="alt-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '"><span class="ph skel-bg" aria-hidden="true"></span></span>' : '<span class="alt-img">' + icon('film') + '</span>') +
+      '<span class="alt-body"><span class="alt-id">' + esc(a.id) + '</span><b>' + esc(a.judul || a.id) + '</b>' +
+      '<span class="muted small">' + esc([a.jalur, a.suara].filter(Boolean).join(' · ')) + '</span></span>' +
+      '<span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>';
+  }
+  function altDetailHtml(a) {
+    if (!a) return '';
+    var rows = Array.isArray(a.uji_ringkas) ? a.uji_ringkas : [];
+    return '<div class="alt-detail-head"><span class="alt-id">' + esc(a.id) + '</span><b>' + esc(a.judul || '') + '</b></div>' +
+      (a.konsep ? '<p>' + esc(a.konsep) + '</p>' : '') +
+      '<div class="plan-style small">' + [a.jalur ? 'Gaya: <b>' + esc(a.jalur) + '</b>' : '', a.suara ? 'Suara: <b>' + esc(a.suara) + '</b>' : ''].filter(Boolean).join(' · ') + '</div>' +
+      (rows.length ? '<ol class="scenes">' + rows.map(function (r) {
+        return '<li><span class="sc-narr">“' + esc(r.narasi || '') + '”</span><span class="sc-screen">' + icon('chevronRight', 'ico-sm') + esc(r.layar || '') + '</span></li>';
+      }).join('') + '</ol>' : '') +
+      (a.alasan_gaya ? '<p class="small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</p>' : '');
+  }
+
   function openPlanReject(no) {
     var e = findPlan(state.plan.list, no);
     if (!e) return;
+    var alts = Array.isArray(e.alternatif) ? e.alternatif.filter(function (a) { return a && a.id; }) : [];
     var wrap = $('#sheet');
-    wrap.innerHTML = '<div class="sheet-backdrop" data-act="tt-close"></div>' +
+    var h = '<div class="sheet-backdrop" data-act="tt-close"></div>' +
       '<form class="sheet" id="planForm" data-plan="' + no + '" role="dialog" aria-modal="true" aria-labelledby="planTitle" novalidate>' +
       '<div class="sheet-handle" aria-hidden="true"></div>' +
       '<div class="sheet-head"><h2 id="planTitle">Tolak rencana #' + no + '</h2><button class="icon-btn" type="button" data-act="tt-close" aria-label="Tutup">' + icon('x') + '</button></div>' +
       '<div class="sheet-body"><p class="muted">' + esc(e.judul || '') + ' · ' + esc(sessionLabel(e.sesi)) + '</p>' +
       '<fieldset class="field"><legend class="field-label">Apa yang perlu diganti? <span class="req">wajib</span></legend><div class="radio-stack" role="radiogroup">' +
-      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_konsep"><span><b>Ganti konsep</b><span class="muted small">Idenya tetap, cara penyajiannya diganti.</span></span></label>' +
-      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_ide"><span><b>Ganti ide</b><span class="muted small">Ambil ide lain dari daftar.</span></span></label></div></fieldset>' +
-      '<div class="field"><label for="planNote" class="field-label">Catatan <span class="req" id="planNoteReq" hidden>wajib</span></label>' +
+      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_konsep"><span><b>Ganti konsep</b><span class="muted small">Idenya tetap, cara penyajiannya diganti' + (alts.length ? ' — pilih salah satu alternatif.' : '.') + '</span></span></label>' +
+      '<label class="radio-row"><input type="radio" name="pilihan" value="ganti_ide"><span><b>Ganti ide</b><span class="muted small">Ambil ide lain dari daftar.</span></span></label></div></fieldset>';
+    if (alts.length) {
+      h += '<fieldset class="field" id="altField" hidden><legend class="field-label">Pilih konsep pengganti <span class="req">wajib</span></legend>' +
+        '<p class="muted small help alt-hint">Geser untuk melihat ' + alts.length + ' alternatif, ketuk untuk memilih.</p>' +
+        '<div class="alt-gallery" role="radiogroup" aria-label="Alternatif konsep">' + alts.map(function (a) { return altCardHtml(no, a); }).join('') + '</div>' +
+        '<div class="alt-detail" id="altDetail" aria-live="polite" hidden></div>' +
+        '<label class="radio-row alt-none"><input type="radio" name="alt" value="none"><span><b>Tidak ada yang cocok</b><span class="muted small">Tulis sendiri konsep yang kamu mau di catatan.</span></span></label></fieldset>';
+    }
+    h += '<div class="field"><label for="planNote" class="field-label">Catatan <span class="req" id="planNoteReq" hidden>wajib</span></label>' +
       '<textarea id="planNote" name="catatan" rows="3" maxlength="500" placeholder="Contoh: pakai cerita kos-kosan, jangan restoran"></textarea>' +
       '<p class="muted small help">Catatan dibaca sesi produksi berikutnya.</p></div></div>' +
       '<div class="sheet-foot"><div id="planErr" class="form-msg err" role="alert"></div>' +
       '<button class="btn btn-danger btn-block btn-lg" type="submit" id="planSubmit" disabled>' + icon('send') + '<span>Kirim penolakan</span></button></div></form>';
+    wrap.innerHTML = h;
     wrap.hidden = false;
     document.body.style.overflow = 'hidden';
+    // isi ulang pilihan sebelumnya (Ubah pilihan)
+    var f = $('#planForm');
+    if (e.status === 'ditolak') {
+      var pr = f.querySelector('input[name="pilihan"][value="' + e.pilihan_pemilik + '"]');
+      if (pr) pr.checked = true;
+      if (e.pilihan_pemilik === 'ganti_konsep' && alts.length) {
+        var ar = f.querySelector('input[name="alt"][value="' + (e.alternatif_dipilih || 'none') + '"]');
+        if (ar) ar.checked = true;
+      }
+      f.catatan.value = e.catatan_pemilik || '';
+    }
     planValidate();
+    observePosters(wrap);
+    var sel = f.querySelector('.alt-card input:checked');
+    if (sel) sel.closest('.alt-card').scrollIntoView({ block: 'nearest', inline: 'center' });
   }
 
   function planValidate() {
     var f = $('#planForm');
     if (!f) return null;
+    var no = Number(f.getAttribute('data-plan'));
+    var e = findPlan(state.plan.list, no);
+    var hasAlts = !!f.querySelector('input[name="alt"]');
     var choice = (f.querySelector('input[name="pilihan"]:checked') || {}).value || '';
+    var alt = (f.querySelector('input[name="alt"]:checked') || {}).value || '';
     var note = f.catatan.value.trim();
-    $('#planNoteReq').hidden = choice !== 'ganti_konsep';
-    var err = !choice ? 'Pilih: ganti konsep atau ganti ide.' : (choice === 'ganti_konsep' && !note ? 'Tulis catatan: konsep seperti apa yang kamu mau.' : '');
+    var af = $('#altField');
+    if (af) af.hidden = choice !== 'ganti_konsep';
+    var needNote = choice === 'ganti_konsep' && (!hasAlts || alt === 'none');
+    $('#planNoteReq').hidden = !needNote;
+    $$('.alt-card', f).forEach(function (c) { c.classList.toggle('is-selected', c.getAttribute('data-alt') === alt); });
+    var det = $('#altDetail');
+    if (det) {
+      var a = alt && alt !== 'none' ? findAlt(e, alt) : null;
+      det.hidden = !a;
+      if (a && det.getAttribute('data-for') !== alt) { det.innerHTML = altDetailHtml(a); det.setAttribute('data-for', alt); }
+    }
+    var err = !choice ? 'Pilih: ganti konsep atau ganti ide.'
+      : choice === 'ganti_konsep' && hasAlts && !alt ? 'Pilih salah satu alternatif, atau "Tidak ada yang cocok".'
+      : needNote && !note ? 'Tulis catatan: konsep seperti apa yang kamu mau.' : '';
     $('#planSubmit').disabled = !!err;
     $('#planErr').textContent = f.getAttribute('data-touched') ? err : '';
-    return { ok: !err, choice: choice, note: note };
+    return { ok: !err, choice: choice, note: note, alt: choice === 'ganti_konsep' && alt && alt !== 'none' ? alt : null };
   }
+
 
   /* ===== Komponen HTML ===== */
   function playBtnHtml() { return '<button class="play-btn" type="button" data-act="play" aria-label="Putar video">' + icon('play') + '</button>'; }
@@ -1481,7 +1563,7 @@
       if (!pv || !pv.ok) return;
       var pno = Number(f.getAttribute('data-plan'));
       closeTikTok();
-      planAction(pno, 'reject', pv.choice, pv.note);
+      planAction(pno, 'reject', pv.choice, pv.note, pv.alt);
       return;
     }
     if (f.classList.contains('rev-form')) {
