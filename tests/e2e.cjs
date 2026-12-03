@@ -446,6 +446,7 @@ async function demoTests(browser) {
   assert.strictEqual(await page.evaluate(() => document.documentElement.getAttribute('data-theme')), 'light');
   await page.click('.tab[data-tab="review"]');
   await page.evaluate(() => window.scrollTo(0, 0));
+  await toastGone(page);
   await page.waitForTimeout(300);
   await shot(page, 'review-terang.png');
   await page.evaluate(() => localStorage.removeItem('studio-bawaulin-theme'));
