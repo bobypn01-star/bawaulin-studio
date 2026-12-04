@@ -1,0 +1,26 @@
+[
+  {
+    "id": "p-20261202-201500-a1",
+    "waktu": "2026-12-02T20:15:00+07:00",
+    "kategori": "Posting",
+    "isi": "Mulai minggu depan, slot 19.22 khusus video patungan.",
+    "status": "selesai",
+    "balasan": "Siap. Antrean slot 19.22 mulai Senin diisi video patungan (#18, #32, #36)."
+  },
+  {
+    "id": "p-20261203-071000-b2",
+    "waktu": "2026-12-03T07:10:00+07:00",
+    "kategori": "Video",
+    "isi": "Buat satu video tentang bagi biaya bensin saat naik motor ke basecamp.",
+    "status": "diproses",
+    "balasan": "Masuk ke rencana sesi Jumat 01.05. Produser Video mengerjakannya setelah rencana kamu setujui."
+  },
+  {
+    "id": "p-20261203-090500-c3",
+    "waktu": "2026-12-03T09:05:00+07:00",
+    "kategori": "",
+    "isi": "Tolong pakai musik yang lebih tenang untuk video perencanaan.",
+    "status": "baru",
+    "balasan": ""
+  }
+]

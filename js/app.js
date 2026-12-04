@@ -13,13 +13,15 @@
     ttCreator: 'produksi/tiktok-creator.json',
     ttAntrean: 'produksi/tiktok-antrean.json',
     rencana: 'produksi/rencana.json',
+    kantorStatus: 'kantor/status.json',
+    kantorPerintah: 'kantor/perintah.json',
     api: 'https://api.github.com'
   };
   var TOKEN_KEY = 'studio-bawaulin-token';
   var TAB_KEY = 'studio-bawaulin-tab';
   var params = new URLSearchParams(location.search);
   var DEMO = params.get('demo') === '1';
-  var TABS = ['review', 'produksi', 'jadwal', 'revisi', 'akun'];
+  var TABS = ['review', 'produksi', 'jadwal', 'revisi', 'kantor', 'akun'];
   var LEGACY_TABS = { menunggu: 'review', terjadwal: 'jadwal', pengaturan: 'akun' };
 
   /* ===== Penyimpanan aman ===== */
@@ -171,7 +173,9 @@
     busy: {}, // no -> true saat menyimpan
     recentAcc: {}, // nomor yang di-acc pada sesi ini (tetap tampil di Menunggu acc)
     tt: { loaded: false, creator: null, creatorError: null, list: [], sha: undefined, error: null },
-    plan: { loaded: false, list: [], error: null }
+    plan: { loaded: false, list: [], error: null },
+    kantor: { loaded: false, loading: false, data: null, missing: false, error: null, at: null },
+    cmd: { list: [], error: null, broken: false, busy: false, draft: '', kategori: '', showAll: false }
   };
   var blobCache = {}; // key -> Promise<objectURL>
 
@@ -223,6 +227,7 @@
     $('#btnRefresh').classList.add('spin');
     if (!state.posting) render();
     var fresh = !!(opts && opts.fresh);
+    loadKantor();
     var pPost = state.src.getText(CFG.posting, { fresh: fresh }).then(function (r) {
       state.postingText = r.text;
       state.postingSha = r.sha;
@@ -546,6 +551,7 @@
     zoom: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3M11 8v6M8 11h6"/>',
     shuffle: '<path d="m18 14 4 4-4 4M18 2l4 4-4 4"/><path d="M2 18h1.97a4 4 0 0 0 3.3-1.7l5.45-8.6a4 4 0 0 1 3.3-1.7H22M2 6h1.97a4 4 0 0 1 3.3 1.7l.69 1.1M22 18h-5.93a4 4 0 0 1-3.3-1.7l-.68-1.1"/>',
     images: '<rect width="16" height="16" x="6" y="6" rx="2"/><path d="M2 14V4a2 2 0 0 1 2-2h10"/><circle cx="12" cy="11" r="1.5"/><path d="m22 17-3.5-3.5L12 20"/>',
+    building: '<path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4"/>',
     tiktok: '<path fill="currentColor" stroke="none" d="M16.6 2h-3.4v13.3a2.9 2.9 0 1 1-2.1-2.8V9a6.3 6.3 0 1 0 5.5 6.3V8.6a8 8 0 0 0 4.6 1.5V6.7a4.6 4.6 0 0 1-4.6-4.7Z"/>'
   };
   function icon(name, cls) {
@@ -1687,15 +1693,352 @@
     return h;
   }
 
+  /* ===== Kantor: status karyawan (kantor/status.json) + Perintah ke Manajer (kantor/perintah.json) ===== */
+  var KANTOR_POLL_MS = 45000;
+  var K_STATUS = {
+    bekerja: { label: 'Bekerja', badge: 'ok', ic: 'clapper', dot: 'ok' },
+    istirahat: { label: 'Istirahat', badge: 'muted', ic: 'coffee', dot: 'muted' },
+    'menunggu-ceo': { label: 'Menunggu kamu', badge: 'wait', ic: 'alert', dot: 'wait' },
+    gagal: { label: 'Gagal', badge: 'rev', ic: 'xCircle', dot: 'rev' }
+  };
+  var CMD_STATUS = {
+    baru: { label: 'Menunggu Manajer', badge: 'wait', ic: 'clock' },
+    diproses: { label: 'Diproses', badge: 'tt', ic: 'refresh' },
+    selesai: { label: 'Selesai', badge: 'ok', ic: 'checkCircle' },
+    ditolak: { label: 'Ditolak', badge: 'rev', ic: 'xCircle' }
+  };
+  var CMD_KATEGORI = ['Video', 'Revisi', 'Posting', 'Desain', 'Lainnya'];
+  var CMD_MAX = 1000;
+  var CMD_DRAFT_KEY = 'studio-bawaulin-perintah-draf';
+
+  function parseKantorStatus(text) {
+    var t = String(text || '').trim();
+    if (!t) return { diperbarui: null, karyawan: [] };
+    var v = JSON.parse(t);
+    if (!v || typeof v !== 'object') throw new Error('status kantor tidak valid');
+    var list = Array.isArray(v) ? v : (Array.isArray(v.karyawan) ? v.karyawan : []);
+    return {
+      diperbarui: v.diperbarui || null,
+      karyawan: list.filter(function (k) { return k && typeof k === 'object'; }).map(function (k, i) {
+        var p = Number(k.progres);
+        return {
+          id: String(k.id || 'k' + i), peran: String(k.peran || k.id || 'Karyawan'), sesi: k.sesi ? String(k.sesi) : '',
+          tugas: k.tugas ? String(k.tugas) : '', tahap: k.tahap ? String(k.tahap) : '',
+          progres: isFinite(p) ? Math.max(0, Math.min(100, Math.round(p))) : null,
+          mulai: k.mulai || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || ''
+        };
+      })
+    };
+  }
+  function parsePerintah(text) {
+    var t = String(text || '').trim();
+    if (!t) return [];
+    var v = JSON.parse(t);
+    if (!Array.isArray(v)) throw new Error('perintah harus berupa array');
+    return v;
+  }
+  /* "2026-12-04T15:07:00+07:00" dari waktu sekarang */
+  function isoWib(d) {
+    var w = new Date(d.getTime() + 7 * 3600000);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    return w.getUTCFullYear() + '-' + p(w.getUTCMonth() + 1) + '-' + p(w.getUTCDate()) + 'T' + p(w.getUTCHours()) + ':' + p(w.getUTCMinutes()) + ':' + p(w.getUTCSeconds()) + '+07:00';
+  }
+  function agoLabel(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return '';
+    var min = Math.round((now().getTime() - d.getTime()) / 60000);
+    if (min < 1) return 'baru saja';
+    if (min < 60) return min + ' mnt lalu';
+    if (min < 60 * 48) return Math.floor(min / 60) + ' jam lalu';
+    return Math.round(min / 1440) + ' hari lalu';
+  }
+
+  function loadKantor() {
+    if (!state.src || state.kantor.loading) return Promise.resolve();
+    state.kantor.loading = true;
+    var src = state.src;
+    var pS = src.getText(CFG.kantorStatus).then(function (r) {
+      state.kantor.data = parseKantorStatus(r.text); state.kantor.error = null; state.kantor.missing = false;
+    }, function (e) {
+      if (e && e.status === 404) { state.kantor.data = null; state.kantor.missing = true; state.kantor.error = null; return; }
+      if (e instanceof ApiError) { state.kantor.error = e.message; return; }
+      state.kantor.error = 'Status kantor tidak bisa dibaca. Manajer akan menulis ulang saat penjaga berikutnya berjalan.';
+    });
+    var pC = src.getText(CFG.kantorPerintah).then(function (r) {
+      state.cmd.list = parsePerintah(r.text); state.cmd.error = null;
+    }, function (e) {
+      if (e && e.status === 404) { state.cmd.list = []; state.cmd.error = null; return; }
+      state.cmd.error = e instanceof ApiError ? e.message : 'Riwayat perintah tidak bisa dibaca. Perintah baru belum bisa dikirim agar riwayat tidak tertimpa.';
+      state.cmd.broken = !(e instanceof ApiError);
+    });
+    return Promise.all([pS, pC]).then(function () {
+      if (!state.cmd.error) state.cmd.broken = false;
+      state.kantor.loaded = true; state.kantor.loading = false; state.kantor.at = now();
+      render();
+    });
+  }
+  function kantorStale() { return !state.kantor.at || now() - state.kantor.at >= KANTOR_POLL_MS - 1000; }
+  setInterval(function () {
+    if (state.tab === 'kantor' && state.src && document.visibilityState === 'visible' && kantorStale()) loadKantor();
+  }, 5000);
+
+  /* --- adegan piksel --- */
+  var office = { timer: null, frame: 0, people: [] };
+  function reducedMotion() { return !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches); }
+  function officePeople() {
+    var d = state.kantor.data;
+    return d ? d.karyawan.map(function (k) { return { id: k.id, peran: k.peran, status: k.status }; }) : [];
+  }
+  function officeHtml() {
+    var KO = window.KantorOffice, people = officePeople();
+    var L = KO.layout(people);
+    var pct = function (v, of) { return (v / of * 100).toFixed(3) + '%'; };
+    var h = '<div class="office" style="aspect-ratio:' + KO.W + ' / ' + KO.H + '">' +
+      '<canvas class="office-canvas" aria-hidden="true"></canvas><div class="office-layer">';
+    // papan nama meja (selalu tampil; redup bila kosong)
+    L.desks.forEach(function (ds) {
+      var who = ds.idxs.map(function (ix) { return people[ix]; });
+      var st = who.length ? who[0].status : null;
+      h += '<span class="desk-tag' + (st ? '' : ' is-empty') + '" style="left:' + pct(ds.d.cx, KO.W) + ';top:' + pct(ds.d.y + 23, KO.H) + '">' +
+        (st ? '<i class="dot dot-' + K_STATUS[st].dot + '"></i>' : '') + esc(ds.d.label) + '</span>';
+    });
+    L.persons.forEach(function (pp) {
+      var k = state.kantor.data.karyawan[pp.i], hb = KO.hitBox(pp), s = K_STATUS[k.status];
+      h += '<button type="button" class="office-hit" data-act="kantor-detail" data-k="' + pp.i + '" style="left:' + pct(hb.x, KO.W) + ';top:' + pct(hb.y, KO.H) +
+        ';width:' + pct(hb.w, KO.W) + ';height:' + pct(hb.h, KO.H) + '" aria-label="' + esc(k.peran + ': ' + s.label + (k.tugas ? ', ' + k.tugas : '')) + '"></button>';
+      if (pp.where === 'pantry') h += '<span class="desk-tag is-pantry" style="left:' + pct(pp.x, KO.W) + ';top:' + pct(pp.y + 15, KO.H) + '"><i class="dot dot-' + s.dot + '"></i>' + esc(pp.label) + '</span>';
+    });
+    return h + '</div></div>';
+  }
+  function mountOffice(root) {
+    var cv = root.querySelector('.office-canvas');
+    stopOffice();
+    if (!cv || !window.KantorOffice) return;
+    office.people = officePeople();
+    office.canvas = cv;
+    var paint = function () {
+      if (!cv.isConnected) { stopOffice(); return; }
+      window.KantorOffice.fit(cv);
+      window.KantorOffice.draw(cv, office.people.map(function (p) { return { id: p.id, peran: p.peran, status: p.status }; }), office.frame);
+    };
+    office.paint = paint;
+    paint();
+    if (!reducedMotion()) office.timer = setInterval(function () {
+      if (state.tab !== 'kantor' || document.visibilityState !== 'visible') return;
+      office.frame = (office.frame + 1) % 120; paint();
+    }, 280);
+  }
+  function stopOffice() { if (office.timer) clearInterval(office.timer); office.timer = null; }
+  window.addEventListener('resize', function () { if (office.paint && state.tab === 'kantor') office.paint(); });
+
+  function progressHtml(p) {
+    if (p == null) return '';
+    return '<div class="kbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="Progres"><i style="width:' + p + '%"></i></div>';
+  }
+  function kantorListHtml() {
+    var d = state.kantor.data, h = '<ul class="klist">';
+    d.karyawan.forEach(function (k, i) {
+      var s = K_STATUS[k.status];
+      h += '<li><button type="button" class="krow" data-act="kantor-detail" data-k="' + i + '">' +
+        '<span class="krow-top"><strong>' + esc(k.peran) + '</strong>' + badge(s.badge, s.label, s.badge === 'muted' ? false : null) + '</span>' +
+        (k.tugas ? '<span class="krow-task">' + esc(k.tugas) + '</span>' : '<span class="krow-task muted">Tidak ada tugas</span>') +
+        (k.progres != null && k.status !== 'istirahat' ? '<span class="krow-prog">' + progressHtml(k.progres) + '<span class="muted small">' + k.progres + '%' + (k.tahap ? ' · ' + esc(k.tahap) : '') + '</span></span>' : '') +
+        icon('chevronRight', 'chev') + '</button></li>';
+    });
+    var hadir = d.karyawan.map(function (k) { var x = window.KantorOffice.deskFor(k); return x && x.key; });
+    var kosong = window.KantorOffice.DESKS.filter(function (x) { return hadir.indexOf(x.key) < 0; }).map(function (x) { return x.full; });
+    h += '</ul>';
+    if (kosong.length) h += '<p class="muted small kempty-desks">Meja kosong (belum ada sesi): ' + esc(kosong.join(', ')) + '.</p>';
+    return h;
+  }
+  function kantorOfficeSectionHtml() {
+    var k = state.kantor;
+    if (!k.loaded) return '<div class="skel office-skel"></div>';
+    if (k.error && !k.data) return '<div class="notice notice-err">' + icon('alert') + '<div><b>Status kantor belum bisa dimuat.</b> ' + esc(k.error) +
+      '<div class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="kantor-reload">' + icon('refresh') + 'Coba lagi</button></div></div></div>';
+    if (!k.data || !k.data.karyawan.length) {
+      return officeHtml() + emptyHtml('users', k.missing ? 'Kantor belum dibuka' : 'Semua meja kosong',
+        k.missing ? 'Status karyawan muncul di sini setelah Manajer mulai bekerja dan menulis laporan pertamanya.' : 'Belum ada karyawan yang tercatat. Manajer memperbarui daftar ini setiap penjaga berjalan.');
+    }
+    var h = officeHtml();
+    var dd = k.data.diperbarui ? new Date(k.data.diperbarui) : null;
+    if (dd && !isNaN(dd.getTime()) && now() - dd > 3 * 3600000) {
+      h += '<div class="notice notice-warn">' + icon('clock') + '<div>Laporan terakhir ' + esc(agoLabel(k.data.diperbarui)) + '. Status di bawah mungkin sudah berubah; Manajer memperbaruinya setiap penjaga berjalan.</div></div>';
+    }
+    if (k.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>Pembaruan terakhir gagal: ' + esc(k.error) + '</div></div>';
+    return h + kantorListHtml();
+  }
+  function kantorSub() {
+    var d = state.kantor.data;
+    if (!d || !d.karyawan.length) return '';
+    var n = function (st) { return d.karyawan.filter(function (k) { return k.status === st; }).length; };
+    var parts = [];
+    if (n('bekerja')) parts.push('<b>' + n('bekerja') + ' bekerja</b>');
+    if (n('menunggu-ceo')) parts.push('<b>' + n('menunggu-ceo') + ' menunggu kamu</b>');
+    if (n('gagal')) parts.push(n('gagal') + ' gagal');
+    if (n('istirahat')) parts.push(n('istirahat') + ' istirahat');
+    var dd = d.diperbarui ? new Date(d.diperbarui) : null;
+    return parts.join(' · ') + (dd && !isNaN(dd.getTime()) ? '<br>Laporan ' + esc(fmtWhenLc(dd)) : '');
+  }
+
+  /* --- Perintah ke Manajer --- */
+  function cmdFormHtml() {
+    var draft = state.cmd.draft, kat = state.cmd.kategori;
+    return '<form id="cmdForm" class="card pad cmd-form" novalidate aria-labelledby="cmdH">' +
+      '<div class="field"><label for="cmdText" class="field-label">Apa yang perlu dikerjakan?</label>' +
+      '<textarea id="cmdText" name="isi" rows="3" maxlength="' + CMD_MAX + '" aria-describedby="cmdHelp" placeholder="Mis. Buat video tentang patungan sewa tenda untuk minggu depan.">' + esc(draft) + '</textarea>' +
+      '<p id="cmdHelp" class="help">Manajer memeriksa perintah setiap jam dan membalas di riwayat di bawah.</p></div>' +
+      '<fieldset class="field"><legend class="field-label">Kategori <span class="muted">(opsional)</span></legend><div class="chips" role="radiogroup" aria-label="Kategori">' +
+      CMD_KATEGORI.map(function (c) {
+        return '<label class="chip"><input type="radio" name="kategori" value="' + c + '"' + (kat === c ? ' checked' : '') + '><span>' + c + '</span></label>';
+      }).join('') + '</div></fieldset>' +
+      '<div id="cmdMsg" class="form-msg err" role="alert"></div>' +
+      '<button class="btn btn-primary btn-block" type="submit" id="cmdSend"' + (draft.trim() && !state.cmd.busy ? '' : ' disabled') + '>' +
+      (state.cmd.busy ? '<i class="spinner" aria-hidden="true"></i>Mengirim…' : icon('send') + 'Kirim ke Manajer') + '</button></form>';
+  }
+  function cmdHistoryHtml() {
+    var c = state.cmd;
+    if (!state.kantor.loaded) return '';
+    if (c.error) return '<div class="notice notice-err">' + icon('alert') + '<div>' + esc(c.error) + '</div></div>';
+    var list = (c.list || []).filter(function (e) { return e && typeof e === 'object'; }).slice().reverse();
+    if (!list.length) return '<p class="muted small cmd-none">Belum ada perintah. Perintah yang kamu kirim muncul di sini beserta balasan Manajer.</p>';
+    var shown = c.showAll ? list : list.slice(0, 5);
+    var h = '<ol class="cmd-list">';
+    shown.forEach(function (e) {
+      var s = CMD_STATUS[e.status] || CMD_STATUS.baru;
+      var isi = e.isi != null ? e.isi : e.teks;
+      h += '<li class="cmd-item"><div class="cmd-meta">' + badge(s.badge, s.label, s.ic) +
+        (e.kategori ? '<span class="cmd-cat">' + esc(e.kategori) + '</span>' : '') +
+        '<span class="muted small cmd-when">' + esc(isoLabel(e.waktu)) + '</span></div>' +
+        '<p class="cmd-isi">' + esc(isi || '') + '</p>' +
+        (e.balasan ? '<div class="cmd-reply"><span class="cmd-reply-who">' + icon('users', 'ico-sm') + 'Balasan Manajer</span><p>' + esc(e.balasan) + '</p></div>' :
+          (e.status === 'baru' || !e.status ? '<p class="muted small">Belum dibaca. Manajer memeriksa perintah setiap jam.</p>' : '')) + '</li>';
+    });
+    h += '</ol>';
+    if (list.length > 5) h += '<button class="btn btn-quiet btn-sm" type="button" data-act="cmd-more" aria-expanded="' + (c.showAll ? 'true' : 'false') + '">' +
+      (c.showAll ? 'Tampilkan 5 terbaru' : 'Tampilkan ' + (list.length - 5) + ' perintah lama') + '</button>';
+    return h;
+  }
+  function saveCmdDraft() { store.set(CMD_DRAFT_KEY, JSON.stringify({ isi: state.cmd.draft, kategori: state.cmd.kategori })); }
+  function cmdId() {
+    var w = isoWib(now()).replace(/[-:T]/g, '').slice(0, 14);
+    return 'p-' + w.slice(0, 8) + '-' + w.slice(8, 14) + '-' + Math.random().toString(36).slice(2, 6);
+  }
+  function cmdMutate(fn, message) {
+    if (state.cmd.broken) return Promise.reject(new ApiError(0, state.cmd.error));
+    return mutateFile(CFG.kantorPerintah, function (text) {
+      var list = text == null ? [] : parsePerintah(text);
+      var r = fn(list);
+      return { found: r !== false, text: JSON.stringify(list, null, 2) + '\n' };
+    }, message, 'Perintah itu sudah tidak ada. Muat ulang.').then(function (r) {
+      state.cmd.list = parsePerintah(r.text); state.cmd.error = null;
+    });
+  }
+  function sendCmd() {
+    var isi = state.cmd.draft.trim();
+    if (!isi || state.cmd.busy) return;
+    var entry = { id: cmdId(), waktu: isoWib(now()), kategori: state.cmd.kategori || '', isi: isi.slice(0, CMD_MAX), status: 'baru', balasan: '' };
+    state.cmd.busy = true;
+    renderKantorParts();
+    cmdMutate(function (list) { list.push(entry); }, 'Studio: perintah ke Manajer').then(function () {
+      state.cmd.draft = ''; state.cmd.kategori = ''; store.del(CMD_DRAFT_KEY);
+      state.cmd.busy = false;
+      renderKantorParts(true);
+      toast('Perintah terkirim. Manajer membacanya dalam satu jam.' + (DEMO ? ' (demo)' : ''), 'ok', { label: 'Urungkan', fn: function () { undoCmd(entry); } });
+    }, function (e) {
+      state.cmd.busy = false;
+      renderKantorParts();
+      var m = $('#cmdMsg'); if (m) m.textContent = 'Belum terkirim: ' + (e && e.message ? e.message : String(e));
+    });
+  }
+  function undoCmd(entry) {
+    var gone = false;
+    cmdMutate(function (list) {
+      for (var i = 0; i < list.length; i++) {
+        if (list[i] && list[i].id === entry.id) {
+          if (list[i].status && list[i].status !== 'baru') return false;
+          list.splice(i, 1); gone = true; return true;
+        }
+      }
+      return false;
+    }, 'Studio: batal perintah ke Manajer').then(function () {
+      state.cmd.draft = entry.isi; state.cmd.kategori = entry.kategori || ''; saveCmdDraft();
+      renderKantorParts(true);
+      toast('Perintah dibatalkan. Teksnya dikembalikan ke kotak.', 'ok');
+    }, function (e) {
+      toast(gone ? 'Belum dibatalkan: ' + e.message : 'Tidak bisa diurungkan: Manajer sudah mulai memprosesnya.', 'err');
+      renderKantorParts();
+    });
+  }
+
+  function renderKantorShell() {
+    return pageHead('Kantor', '<span id="kSub"></span>') +
+      '<section class="stack" aria-labelledby="kTeamH">' + sectionHead('Tim hari ini', 'users', '', null, 'kTeamH') + '<div id="kOffice" class="stack"></div></section>' +
+      '<section class="stack" aria-labelledby="cmdH">' + sectionHead('Perintah ke Manajer', 'send', '', null, 'cmdH') + '<div id="kForm"></div>' +
+      '<h3 class="kh3">Riwayat perintah</h3><div id="kHist" class="stack"></div></section>';
+  }
+  /* Bagian-bagian Kantor diperbarui terpisah agar kotak perintah yang sedang diketik tidak ikut digambar ulang. */
+  function renderKantorParts(resetForm) {
+    var view = $('#view-kantor');
+    if (!view || !view.__kantor) return;
+    var set = function (sel, html) { var el = view.querySelector(sel); if (el && el.__html !== html) { el.__html = html; el.innerHTML = html; return true; } return false; };
+    set('#kSub', kantorSub());
+    if (set('#kOffice', kantorOfficeSectionHtml())) mountOffice(view.querySelector('#kOffice'));
+    var form = view.querySelector('#kForm');
+    if (resetForm || !form.firstChild) { form.innerHTML = cmdFormHtml(); }
+    else {
+      var b = form.querySelector('#cmdSend');
+      b.disabled = !state.cmd.draft.trim() || state.cmd.busy;
+      b.innerHTML = state.cmd.busy ? '<i class="spinner" aria-hidden="true"></i>Mengirim…' : icon('send') + 'Kirim ke Manajer';
+      form.querySelector('#cmdText').disabled = state.cmd.busy;
+    }
+    set('#kHist', cmdHistoryHtml());
+  }
+  function renderKantorInto(view) {
+    if (!view.__kantor) {
+      view.__html = null;
+      view.innerHTML = renderKantorShell();
+      view.__kantor = true;
+    }
+    renderKantorParts();
+  }
+
+  function openKantorDetail(i) {
+    var k = state.kantor.data && state.kantor.data.karyawan[i];
+    if (!k) return;
+    var s = K_STATUS[k.status];
+    var mulai = k.mulai ? new Date(k.mulai) : null;
+    var row = function (dt, dd) { return '<div class="kdl-row"><dt>' + dt + '</dt><dd>' + dd + '</dd></div>'; };
+    var body = '<div class="kd-status">' + badge(s.badge, s.label, s.badge === 'muted' ? false : null) + '</div>' +
+      '<p class="kd-note">' + esc({
+        bekerja: 'Sedang mengerjakan tugas di bawah.',
+        istirahat: 'Sedang tidak ada tugas. Manajer memberi tugas baru sesuai jadwal.',
+        'menunggu-ceo': 'Menunggu keputusanmu sebelum bisa lanjut. Cek Hari ini dan Produksi.',
+        gagal: 'Pekerjaan berhenti. Penjaga jadwal melanjutkannya otomatis pada 09.41, 14.41, atau 20.41 WIB.'
+      }[k.status]) + '</p><dl class="kdl">' +
+      row('Tugas', k.tugas ? esc(k.tugas) : '<span class="muted">Tidak ada</span>') +
+      row('Tahap', k.tahap ? esc(k.tahap) : '<span class="muted">—</span>') +
+      row('Progres', k.progres != null ? '<span class="kd-prog">' + progressHtml(k.progres) + '<b>' + k.progres + '%</b></span>' : '<span class="muted">—</span>') +
+      row('Mulai', mulai && !isNaN(mulai.getTime()) ? esc(fmtWhen(mulai)) + ' <span class="muted">· ' + esc(agoLabel(k.mulai)) + '</span>' : '<span class="muted">—</span>') +
+      row('Sesi', k.sesi ? '<code class="kd-sesi">' + esc(k.sesi) + '</code>' : '<span class="muted">—</span>') + '</dl>';
+    var foot = (!DEMO && k.sesi && /^session_[A-Za-z0-9]+$/.test(k.sesi) ? '<a class="btn btn-ghost btn-block" href="https://claude.ai/code/' + encodeURIComponent(k.sesi) + '" target="_blank" rel="noopener">' + icon('external') + 'Buka sesi</a>' : '') +
+      (k.status === 'menunggu-ceo' ? '<button class="btn btn-primary btn-block" type="button" data-act="goto" data-tab="review">' + icon('inbox') + 'Buka Hari ini</button>' : '') +
+      '<button class="btn btn-quiet btn-block" type="button" data-act="sheet-close">Tutup</button>';
+    var wrap = $('#sheet');
+    wrap.innerHTML = sheetShell('kDetail', k.peran, 'users', body, foot);
+    openLayer(wrap, wrap.querySelector('.sheet-head .icon-btn'));
+  }
+
   /* ===== Render ===== */
   function updateCounts() {
     var c = { review: waitingRows().length, jadwal: (state.tt.list || []).filter(function (e) { return e.status === 'draf'; }).length, revisi: revisionRows().length,
-      produksi: pendingPlans().length };
+      produksi: pendingPlans().length,
+      kantor: state.kantor.data ? state.kantor.data.karyawan.filter(function (k) { return k.status === 'menunggu-ceo'; }).length : 0 };
     Object.keys(c).forEach(function (k) {
       var el = $('[data-count="' + k + '"]');
       if (!el) return;
       el.textContent = c[k];
-      el.hidden = !state.posting || !c[k];
+      el.hidden = (k === 'kantor' ? !state.kantor.data : !state.posting) || !c[k];
     });
   }
 
@@ -1717,6 +2060,8 @@
     });
     var tok = $('#tokenInput') ? $('#tokenInput').value : '';
     var html;
+    if (state.tab === 'kantor' && state.src) { renderKantorInto(view); updateCounts(); return; }
+    view.__kantor = false;
     if (state.tab === 'akun') html = renderAkun();
     else if (!state.src) html = noTokenHtml();
     else if (state.error && !state.posting) html = errorHtml();
@@ -1793,6 +2138,8 @@
     if (push !== false && location.hash !== '#' + t) history.replaceState(null, '', location.pathname + location.search + '#' + t);
     render();
     if (changed) window.scrollTo(0, 0);
+    if (t === 'kantor' && state.src && kantorStale()) loadKantor();
+    else if (t !== 'kantor') stopOffice();
   }
 
   /* ===== Token ===== */
@@ -1834,6 +2181,12 @@
 
   /* ===== Event ===== */
   document.addEventListener('click', function (ev) {
+    if (ev.target.name === 'kategori' && ev.target.type === 'radio') {
+      // kategori opsional: ketuk lagi untuk melepas pilihan
+      if (state.cmd.kategori === ev.target.value) { ev.target.checked = false; state.cmd.kategori = ''; } else state.cmd.kategori = ev.target.value;
+      saveCmdDraft();
+      return;
+    }
     var t = ev.target.closest('[data-act], .tab');
     if (!t) return;
     if (t.classList.contains('tab')) { setTab(t.getAttribute('data-tab')); return; }
@@ -1867,6 +2220,9 @@
         }
         break;
       }
+      case 'kantor-detail': openKantorDetail(Number(t.getAttribute('data-k'))); break;
+      case 'kantor-reload': loadKantor(); break;
+      case 'cmd-more': state.cmd.showAll = !state.cmd.showAll; renderKantorParts(); break;
       case 'decide-more': {
         state.decideOpen = true;
         $$('#decideList li[hidden]').forEach(function (li) { li.hidden = false; });
@@ -1956,6 +2312,11 @@
     }
     if (ev.target.id === 'ttCaption') ttValidate();
     if (ev.target.id === 'planNote') planValidate();
+    if (ev.target.id === 'cmdText') {
+      state.cmd.draft = ev.target.value; saveCmdDraft();
+      var sb = $('#cmdSend'); if (sb) sb.disabled = !state.cmd.draft.trim() || state.cmd.busy;
+      var cm = $('#cmdMsg'); if (cm) cm.textContent = '';
+    }
   });
   document.addEventListener('change', function (ev) {
     if (ev.target.closest && ev.target.closest('#ttForm')) ttValidate();
@@ -1967,6 +2328,7 @@
     var f = ev.target;
     if (f.id === 'tokenForm') { ev.preventDefault(); saveToken($('#tokenInput').value); return; }
     if (f.id === 'ttForm') { ev.preventDefault(); ttSubmit(); return; }
+    if (f.id === 'cmdForm') { ev.preventDefault(); sendCmd(); return; }
     if (f.id === 'planForm') {
       ev.preventDefault();
       var pv = planValidate();
@@ -2033,10 +2395,12 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.visibilityState === 'visible' && state.src && state.loadedAt && now() - state.loadedAt > 60000) load();
+    else if (document.visibilityState === 'visible' && state.tab === 'kantor' && state.src && kantorStale()) loadKantor();
   });
 
   /* ===== Mulai ===== */
   applyTheme(store.get(THEME_KEY));
+  try { var cd = JSON.parse(store.get(CMD_DRAFT_KEY) || 'null'); if (cd) { state.cmd.draft = String(cd.isi || ''); state.cmd.kategori = CMD_KATEGORI.indexOf(cd.kategori) >= 0 ? cd.kategori : ''; } } catch (e) { /* abaikan */ }
   var hasSrc = initSource();
   var initial = location.hash.replace('#', '') || store.get(TAB_KEY) || 'review';
   state.tab = hasSrc ? normTab(initial) : 'akun';
@@ -2048,5 +2412,5 @@
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ }); });
   }
 
-  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render, tiktokAppUrl: tiktokAppUrl };
+  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render, tiktokAppUrl: tiktokAppUrl, loadKantor: loadKantor };
 })();

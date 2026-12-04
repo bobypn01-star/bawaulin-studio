@@ -1,11 +1,12 @@
 /* Service worker Studio bawaulin: HANYA meng-cache cangkang aplikasi.
    Respons API GitHub, video, poster, dan data demo tidak pernah di-cache. */
-const VERSION = 'studio-v12';
+const VERSION = 'studio-v13';
 const SHELL = [
   './',
   './index.html',
   './css/app.css',
   './js/md.js',
+  './js/kantor-office.js',
   './js/app.js',
   './manifest.webmanifest',
   './fonts/barlow-400-latin.woff2',
