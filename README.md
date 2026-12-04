@@ -55,6 +55,7 @@ Screenshot sebelum rombak ada di `docs/screenshots/sebelum-v2/` (dan versi lebih
 python3 -m http.server 8000      # buka http://localhost:8000/?demo=1
 node tests/unit.cjs              # uji parser
 node tests/e2e.cjs               # uji Playwright (demo + API GitHub tiruan), screenshot ke docs/screenshots/
+node tests/kantor.cjs            # uji tab Kantor & Perintah ke Manajer (demo + token tiruan, 390×844 & 360×780)
 python3 tools/make_icons.py      # buat ulang ikon
 tools/make_demo_media.sh         # buat ulang video demo (ffmpeg)
 ```

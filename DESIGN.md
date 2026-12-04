@@ -43,9 +43,17 @@ Status selalu ditulis sebagai warna teks + latar tint 10–11% (tanpa garis samp
 - **Tombol**: `.btn-primary` (oranye), `.btn-ghost`, `.btn-quiet` (aksi pembatalan), `.btn-rev` (merah, hanya Revisi/Ganti ide), `.btn-tiktok`. Semua ≥ 44 px.
 - **Toast**: di atas tab bar, dengan aksi (Urungkan / Coba lagi) dan tombol tutup; durasi mengikuti panjang teks.
 
+- **Kantor** (`.office`, `js/kantor-office.js`): adegan 2D piksel 160×158 di kanvas (skala bilangan bulat, `image-rendering: pixelated`),
+  enam meja tetap + pantry; papan pos jalur di dinding. Bekerja = duduk mengetik & layar hijau; istirahat = di pantry dengan cangkir;
+  menunggu-ceo = berdiri dengan balon "!" amber; gagal = layar merah + tanda silang merah. Papan nama meja berupa label HTML dengan
+  titik belah ketupat warna status; tombol sentuh transparan ≥ 44 px di atas tiap karakter membuka sheet detail. Di bawahnya daftar teks
+  (`.klist .krow`) berisi data yang sama. Warna baju per peran; oranye merek tidak dipakai di adegan.
+- **Perintah ke Manajer** (`#cmdForm`): textarea + chip kategori opsional (ketuk lagi untuk melepas) + tombol oranye; riwayat `.cmd-item`
+  dengan lencana status (Menunggu Manajer · Diproses · Selesai · Ditolak) dan kotak "Balasan Manajer".
+
 ## Gerak
 150–240 ms `cubic-bezier(.22,1,.36,1)`: sheet & toast naik, chevron berputar, kartu yang baru di-acc berkilau hijau sekali.
-`prefers-reduced-motion` mematikan semua animasi.
+Adegan Kantor: 1 bingkai per ~280 ms, hanya saat tab Kantor terlihat. `prefers-reduced-motion` mematikan semua animasi (adegan digambar diam).
 
 ## Aksesibilitas
 Fokus `2px solid --orange` offset 2; sheet & modal memakai tumpukan lapisan (fokus pindah, terkunci, kembali);

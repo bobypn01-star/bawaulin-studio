@@ -92,3 +92,15 @@ Sesi 2026-12-04 menyelesaikan semua sisa:
 
 Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila ingin: pekerja posting TikTok di bawaulin-konten
 (akses baca repo itu ditolak di sesi ini, tetapi nilai yang ditulis Studio sama tipenya dengan entri lama).
+
+### Tahap 3 (2026-12-04): tab Kantor & Perintah ke Manajer
+- Tab bar 6 item (Hari ini, Produksi, Jadwal, Revisi, **Kantor**, Akun); label tidak terpotong di 360 px (diuji).
+- Tab **Kantor**: adegan kantor 2D piksel (kanvas, tanpa aset luar, terinspirasi mode 2D Hermes3D) dengan meja Manajer, Produser Video,
+  Editor Revisi, Perencana Konten, Publisher Sosmed, Desainer UI/UX + pantry. Data `kantor/status.json` (ref main), dimuat ulang tiap
+  45 detik saat tab terlihat. Berkas hilang/kosong → keadaan kosong ramah; laporan > 3 jam → peringatan. Lencana tab = jumlah "menunggu kamu".
+  Ketuk karyawan (adegan atau daftar) → sheet detail (tugas, tahap, progres, mulai, sesi + "Buka sesi").
+- **Perintah ke Manajer**: menambah entri `{id, waktu (+07:00), kategori, isi, status:"baru", balasan:""}` ke `kantor/perintah.json`
+  (PUT + sha, coba ulang sekali bila 409; berkas dibuat bila belum ada; JSON rusak → tidak ditimpa). Urungkan di toast hanya selama status
+  masih "baru". Pembaca juga menerima `teks` (format backlog lama) sebagai pengganti `isi`. Draf perintah disimpan di HP.
+- Demo: `demo/kantor/status.json` (6 karyawan, 4 status) dan `demo/kantor/perintah.json`. sw `studio-v13`.
+- Uji: `node tests/kantor.cjs`. `impeccable detect` 0 temuan.
