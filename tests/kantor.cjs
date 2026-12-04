@@ -87,7 +87,7 @@ async function demo(browser, w, h, shots) {
   assert.strictEqual(items.length, 3);
   assert.ok(/Menunggu Manajer/.test(items[0]) && /musik/.test(items[0]), items[0]);
   assert.ok(/Diproses/.test(items[1]) && /Balasan Manajer/.test(items[1]), items[1]);
-  assert.ok(/Manajer memeriksa perintah setiap jam/.test(await page.locator('#cmdForm').textContent()));
+  assert.ok(/Manajer memprosesnya paling lambat pukul 10\.07 WIB/.test(await page.locator('#cmdForm').textContent()));
 
   // kirim perintah: tombol nonaktif saat kosong, kategori opsional bisa dilepas
   assert.ok(await page.locator('#cmdSend').isDisabled());
@@ -224,6 +224,18 @@ async function token(browser) {
   return errors.filter((e) => !/status of (404|409)/.test(e));
 }
 
+// Jadwal Penjaga: tiap 2 jam menit 07 WIB
+async function jadwal(browser) {
+  const page = await (await browser.newContext()).newPage();
+  const errors = [];
+  watch(page, errors);
+  await page.goto(BASE + '?demo=1#kantor');
+  await page.waitForSelector('#view-kantor');
+  const wib = (h, m) => new Date(Date.UTC(2026, 11, 3, h - 7, m)); // jam WIB → UTC
+  const got = await page.evaluate((cases) => cases.map((c) => window.__studio.guardStartText(new Date(c))), [wib(10, 0), wib(10, 7), wib(10, 6), wib(11, 30), wib(23, 10), wib(0, 3), wib(22, 8)].map((d) => d.toISOString()));
+  assert.deepStrictEqual(got, ['10.07', '12.07', '10.07', '12.07', '00.07', '00.07', '00.07'], got.join());
+  return errors;
+}
 // Penempatan: Developer Studio di meja Developer, status tak dikenal tampil apa adanya, dua entri satu meja, progres basi disembunyikan
 async function meja(browser) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -280,6 +292,7 @@ async function rusak(browser) {
     const errs = []
       .concat(await demo(browser, 390, 844, true))
       .concat(await demo(browser, 360, 780, false))
+      .concat(await jadwal(browser))
       .concat(await meja(browser))
       .concat(await rusak(browser))
       .concat(await token(browser));

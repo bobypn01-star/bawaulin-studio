@@ -129,3 +129,4 @@ Skor penilai independen sebelum: 27/40; perbaikan: kartu konsep diringkas (detai
 Skor sesudah tidak dinilai ulang independen. Detail, temuan, dan yang ditunda: `docs/critique-2026-12-04-rencana-kantor.md`.
 - Tambahan: meja Developer/tanpa meja, status tak dikenal, progres basi, thumbnail contoh gaya (lihat docs/critique-2026-12-04-rencana-kantor.md).
 - Peran Desainer UI/UX → satu nama Developer Studio (meja berlabel Developer; data lama tampil sebagai Developer Studio). sw studio-v16.
+- Teks revisi/perintah memakai jadwal Penjaga (tiap 2 jam, menit 07 WIB): "Editor mulai paling lambat pukul HH.07 WIB". sw studio-v17.

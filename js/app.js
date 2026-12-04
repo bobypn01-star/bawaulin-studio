@@ -321,7 +321,7 @@
       var wasRev = (findRow(no) || {}).acc === 'rev';
       msg = 'Studio: revisi #' + no;
       fn = function (t) { return MD.setAcc(t, no, 'rev', note); };
-      okText = wasRev ? 'Catatan revisi #' + no + ' diperbarui.' : 'Revisi #' + no + ' dikirim. Dikerjakan sesi produksi ' + nextSessionText() + '.';
+      okText = wasRev ? 'Catatan revisi #' + no + ' diperbarui.' : 'Revisi #' + no + ' dikirim. Editor mulai paling lambat pukul ' + guardStartText() + ' WIB.';
       if (!wasRev) undo = { label: 'Urungkan', fn: function () { doAction(no, 'unrev', null, { quiet: true }); } };
     } else if (kind === 'unrev') {
       msg = 'Studio: batal revisi #' + no;
@@ -596,6 +596,12 @@
     return Math.round(min / 1440) + ' hari lagi';
   }
   function isSoon(d) { var ms = d.getTime() - now().getTime(); return ms < 3 * 3600000; }
+  /* Penjaga jalan tiap 2 jam pada menit 07 WIB (00.07, 02.07, … 22.07): jam genap berikutnya, termasuk jam ini bila belum lewat :07 */
+  function guardStartText(d) {
+    var w = new Date((d || now()).getTime() + 7 * 3600000), h = w.getUTCHours(), m = w.getUTCMinutes();
+    var next = h % 2 === 0 ? (m < 7 ? h : h + 2) : h + 1;
+    return (next % 24 < 10 ? '0' : '') + (next % 24) + '.07';
+  }
   function nextSessionText() {
     var s = MD.productionSessions(now(), 1)[0];
     return fmtWhenLc(s);
@@ -1666,7 +1672,7 @@
   /* ===== Layar: Revisi ===== */
   function renderRevisi() {
     var rows = revisionRows();
-    var h = pageHead('Revisi', 'Dikerjakan pada sesi produksi <b>' + esc(nextSessionText()) + '</b>');
+    var h = pageHead('Revisi', 'Editor mulai paling lambat pukul <b>' + guardStartText() + ' WIB</b>');
     h += sectionHead('Menunggu sesi produksi', 'pencil', countPill(rows.length, rows.length ? 'rev' : ''));
     if (!rows.length) {
       h += emptyHtml('checkCircle', 'Tidak ada revisi yang menunggu', 'Video yang kamu minta revisi muncul di sini sampai sesi produksi mengerjakannya.');
@@ -2020,7 +2026,7 @@
     return '<form id="cmdForm" class="card pad cmd-form" novalidate aria-labelledby="cmdH">' +
       '<div class="field"><label for="cmdText" class="field-label">Apa yang perlu dikerjakan?</label>' +
       '<textarea id="cmdText" name="isi" rows="3" maxlength="' + CMD_MAX + '" aria-describedby="cmdHelp" placeholder="Mis. Buat video tentang patungan sewa tenda untuk minggu depan.">' + esc(draft) + '</textarea>' +
-      '<p id="cmdHelp" class="help">Manajer memeriksa perintah setiap jam dan membalas di riwayat di bawah.</p></div>' +
+      '<p id="cmdHelp" class="help">Manajer memprosesnya paling lambat pukul <b>' + guardStartText() + ' WIB</b> dan membalas di riwayat di bawah.</p></div>' +
       '<fieldset class="field"><legend class="field-label">Kategori <span class="muted">(opsional)</span></legend><div class="chips" role="radiogroup" aria-label="Kategori">' +
       CMD_KATEGORI.map(function (c) {
         return '<label class="chip"><input type="radio" name="kategori" value="' + c + '"' + (kat === c ? ' checked' : '') + '><span>' + c + '</span></label>';
@@ -2045,7 +2051,7 @@
         '<span class="muted small cmd-when">' + esc(isoLabel(e.waktu)) + '</span></div>' +
         '<p class="cmd-isi">' + esc(isi || '') + '</p>' +
         (e.balasan ? '<div class="cmd-reply"><span class="cmd-reply-who">' + icon('users', 'ico-sm') + 'Balasan Manajer</span><p>' + esc(e.balasan) + '</p></div>' :
-          (e.status === 'baru' || !e.status ? '<p class="muted small">Belum dibaca. Manajer memeriksa perintah setiap jam.</p>' : '')) + '</li>';
+          (e.status === 'baru' || !e.status ? '<p class="muted small">Belum dibaca. Diproses paling lambat pukul ' + guardStartText() + ' WIB.</p>' : '')) + '</li>';
     });
     h += '</ol>';
     if (list.length > 5) h += '<button class="btn btn-quiet btn-sm" type="button" data-act="cmd-more" aria-expanded="' + (c.showAll ? 'true' : 'false') + '">' +
@@ -2077,7 +2083,7 @@
       state.cmd.draft = ''; state.cmd.kategori = ''; store.del(CMD_DRAFT_KEY);
       state.cmd.busy = false;
       renderKantorParts(true);
-      toast('Perintah terkirim. Manajer membacanya dalam satu jam.' + (DEMO ? ' (demo)' : ''), 'ok', { label: 'Urungkan', fn: function () { undoCmd(entry); } });
+      toast('Perintah terkirim. Diproses paling lambat pukul ' + guardStartText() + ' WIB.' + (DEMO ? ' (demo)' : ''), 'ok', { label: 'Urungkan', fn: function () { undoCmd(entry); } });
     }, function (e) {
       state.cmd.busy = false;
       renderKantorParts();
@@ -2546,5 +2552,5 @@
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ }); });
   }
 
-  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render, tiktokAppUrl: tiktokAppUrl, loadKantor: loadKantor };
+  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render, tiktokAppUrl: tiktokAppUrl, loadKantor: loadKantor, guardStartText: guardStartText };
 })();

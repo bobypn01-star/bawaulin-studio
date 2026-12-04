@@ -121,6 +121,8 @@ async function demoTests(browser) {
   await submit.click();
   await page.waitForSelector('.vcard[data-no="16"]', { state: 'detached' });
   await page.waitForSelector('#toast .toast-act');
+  assert.ok(/Revisi #16 dikirim\. Editor mulai paling lambat pukul \d\d\.07 WIB\./.test(await page.locator('#toast').textContent()), 'teks revisi memakai jadwal Penjaga');
+  assert.ok(!/sesi produksi/.test(await page.locator('#toast').textContent()));
   let text = await fileText(page, 'produksi/POSTING.md');
   assert.strictEqual(line(text, 16), '| 16 | Undang teman lewat tautan | [mp4](https://github.com/bobypn01-star/bawaulin-konten/blob/hasil/2026-12-03/16-undang-teman.mp4) | [caption](caption/16-undang-teman.md) | ❌ |  | Musik terlalu keras / kecilkan sedikit |');
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('studio-bawaulin-revdraft')), '{}');
