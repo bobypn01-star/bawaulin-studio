@@ -1,6 +1,6 @@
 # Rombak Studio bawaulin — 2026-12-03
 
-Skor critique **23 → 32 / 40** (`docs/critique-2026-12-03.md` → `docs/critique-2026-12-03-sesudah.md`).
+Skor critique **23 → 31 / 40** menurut penilai independen (`docs/critique-2026-12-04-segar.md`); penilaian diri pembangun 32/40 (`docs/critique-2026-12-03-sesudah.md`).
 Detektor Impeccable: 36 temuan → **0** (kelima tab, 390 & 360 px).
 Screenshot sebelum: `docs/screenshots/sebelum-v2/` · sesudah: `docs/screenshots/`.
 
@@ -83,6 +83,12 @@ rencana (setujui + urungkan / Pilihan N / tidak ada yang cocok + catatan / ganti
 panel TikTok mode draf (demo) dan mode lengkap (token, kreator teraudit), fokus terkunci & kembali, tema terang.
 
 ## Lanjutan
-Sesi 2026-12-04 menyelesaikan sisa: F26 (Acc di atas lipatan), F28 (deep link TikTok), privasi draf bernilai sah,
-dan critique segar oleh penilai terpisah (`docs/critique-2026-12-04-segar.md`). Tidak ada pekerjaan wajib yang tersisa;
-temuan baru dari critique segar dicatat di berkas itu beserta statusnya.
+Sesi 2026-12-04 menyelesaikan semua sisa:
+- F26 (Acc di atas lipatan)
+- F28 (deep link aplikasi TikTok)
+- privasi draf bernilai sah (`SELF_ONLY`)
+- critique segar oleh penilai terpisah: 29/40, lalu 31/40 setelah 10 temuan diperbaiki
+- temuan R1–R3 dari putaran kedua, sudah diperbaiki
+
+Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila ingin: pekerja posting TikTok di bawaulin-konten
+(akses baca repo itu ditolak di sesi ini, tetapi nilai yang ditulis Studio sama tipenya dengan entri lama).

@@ -1267,7 +1267,7 @@
     if (det) {
       var a = alt && alt !== 'none' ? findAlt(e, alt) : null;
       det.hidden = !a;
-      if (a && det.getAttribute('data-for') !== alt) { det.innerHTML = altDetailHtml(e, a); det.setAttribute('data-for', alt); observePosters(det); }
+      if (a && det.getAttribute('data-for') !== alt) { det.innerHTML = altDetailHtml(e, a); det.setAttribute('data-for', alt); $$('[data-poster]', det).forEach(loadPoster); }
     }
     var submitLabel = needNote ? 'Kirim catatan konsep' : alt ? 'Pakai ' + altName(e, alt) : 'Pakai konsep ini';
     $('#planSubmit span').textContent = submitLabel;
