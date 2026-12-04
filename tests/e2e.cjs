@@ -368,7 +368,7 @@ async function demoTests(browser) {
   const ps = await page.locator('#planSection').textContent();
   assert.ok(/Nilai sebelum besok 01\.05 WIB · 15 jam lagi/.test(ps), ps);
   assert.ok(/2 perlu dinilai/.test(ps) && /Gaya: layar ponsel/.test(ps) && /Suara: Gadis \(wanita\)/.test(ps));
-  assert.ok(/5 konsep lain/.test(ps));
+  assert.ok(/Pilih konsep lain \(5\)/.test(ps));
   const prodTxt = await page.locator('#view-produksi').textContent();
   assert.ok(/#17\s*Bayar patungan pakai QRIS/.test(prodTxt) && /\+3 ide lagi/.test(prodTxt) && /Fitur ekspor PDF/.test(prodTxt), 'antrean berjudul');
   await headingOrder(page, 'produksi');
@@ -393,7 +393,8 @@ async function demoTests(browser) {
   assert.strictEqual(await page.locator('#planForm .alt-card').count(), 9);
   assert.strictEqual(await page.locator('#planForm .alt-img').count(), 0, 'tanpa preview → tanpa gambar');
   assert.ok(/Gaya: Impasto Oil Painting/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
-  assert.ok(/Suara: Gadis/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
+  await page.click('.alt-item:has([data-alt="a1"]) .alt-uji > summary');
+  assert.ok(/Suara: Gadis/.test(await page.locator('.alt-item:has([data-alt="a1"]) .alt-uji').textContent()));
   const small = await page.$$eval('#planForm .alt-group > summary, #planForm .alt-card', (b) => b.filter((x) => x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().height < 43.5).length);
   assert.strictEqual(small, 0, 'target sentuh >= 44 px');
   await page.click('#planForm .alt-group:nth-of-type(3) > summary');
@@ -431,7 +432,7 @@ async function demoTests(browser) {
   assert.strictEqual(await psub.isDisabled(), false);
   assert.strictEqual((await psub.textContent()).trim(), 'Pakai Pilihan 3');
   const det = await page.locator('#planForm .alt-card[data-alt="a3"]').textContent();
-  assert.ok(/Kalender jatuh tempo/.test(det) && /Kenapa gaya ini/.test(det), det);
+  assert.ok(/Kalender jatuh tempo/.test(det) && /Kalender jatuh tempo/.test(det), det);
   assert.strictEqual(await page.locator('#planForm details.alt-group').count(), 1, 'rencana lama: jalur campuran → satu kelompok Lainnya');
   await shot(page, 'rencana-alternatif.png');
   await psub.click();

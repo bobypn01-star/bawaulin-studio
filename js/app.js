@@ -1133,7 +1133,7 @@
     if (st === 'usulan') {
       h += '<div class="plan-actions">' +
         '<button class="btn btn-primary" type="button" data-act="plan-approve"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Setujui rencana') + '</button>' +
-        '<button class="btn btn-ghost" type="button" data-act="plan-alt"' + (busy ? ' disabled' : '') + '>' + icon('images') + (alts.length ? alts.length + ' konsep lain' : 'Ganti konsep') + '</button>' +
+        '<button class="btn btn-ghost" type="button" data-act="plan-alt"' + (busy ? ' disabled' : '') + '>' + icon('images') + (alts.length ? 'Pilih konsep lain (' + alts.length + ')' : 'Ganti konsep') + '</button>' +
         '<button class="btn btn-rev" type="button" data-act="plan-idea"' + (busy ? ' disabled' : '') + '>' + icon('shuffle') + 'Ganti ide</button></div>';
     } else {
       h += '<div class="plan-judged">' + (st === 'disetujui' ? 'Kamu setujui' : 'Kamu ganti') + (e.dinilai ? ' ' + esc(isoLabelLc(e.dinilai)) : '') + '. Bisa diubah sampai sesi dimulai.</div>' +
@@ -1229,10 +1229,11 @@
       (prev ? '<span class="alt-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '"><span class="ph skel-bg" aria-hidden="true"></span></span>' : '') +
       '<span class="alt-body"><span class="alt-id">Pilihan ' + (i + 1) + (sp.gaya ? ' · Gaya: ' + esc(sp.gaya) : '') + '</span><b>' + esc(a.judul || a.id) + '</b>' +
       (a.konsep ? '<span class="alt-desc">' + esc(a.konsep) + '</span>' : '') +
-      (a.alasan_gaya ? '<span class="alt-why small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</span>' : '') +
-      (a.suara ? '<span class="alt-why small muted">Suara: ' + esc(a.suara) + '</span>' : '') + '</span>' +
-      '<span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>' +
-      (rows.length ? '<details class="alt-uji"><summary>Uji ringkas (' + rows.length + ' adegan)</summary>' + scenesHtml(rows) + '</details>' : '') + '</div>';
+      '</span><span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>' +
+      (a.alasan_gaya || a.suara || rows.length ? '<details class="alt-uji"><summary>Alasan, suara' + (rows.length ? ' &amp; ' + rows.length + ' adegan' : '') + '</summary>' +
+        (a.alasan_gaya ? '<p class="alt-why small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</p>' : '') +
+        (a.suara ? '<p class="alt-why small muted">Suara: ' + esc(a.suara) + '</p>' : '') +
+        (rows.length ? scenesHtml(rows) : '') + '</details>' : '') + '</div>';
   }
   function altGroupsHtml(e, alts, checkedId) {
     var groups = {}, order = ALT_GROUPS.concat(['Lainnya']);
@@ -1965,13 +1966,14 @@
       return officeHtml() + healthHtml() + emptyHtml('users', k.missing ? 'Kantor belum dibuka' : 'Semua meja kosong',
         k.missing ? 'Status karyawan muncul di sini setelah Manajer mulai bekerja dan menulis laporan pertamanya.' : 'Belum ada karyawan yang tercatat. Manajer memperbarui daftar ini setiap penjaga berjalan.');
     }
-    var h = officeHtml();
+    var sehat = !k.health || k.health.status === 'HEALTHY';
+    var h = (sehat ? '' : healthHtml()) + officeHtml();
     var dd = k.data.diperbarui ? new Date(k.data.diperbarui) : null;
     if (dd && !isNaN(dd.getTime()) && now() - dd > 3 * 3600000) {
       h += '<div class="notice notice-warn">' + icon('clock') + '<div>Laporan terakhir ' + esc(agoLabel(k.data.diperbarui)) + '. Status di bawah mungkin sudah berubah; Manajer memperbaruinya setiap penjaga berjalan.</div></div>';
     }
     if (k.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>Pembaruan terakhir gagal: ' + esc(k.error) + '</div></div>';
-    return h + kantorListHtml() + healthHtml();
+    return h + kantorListHtml() + (sehat ? healthHtml() : '');
   }
   function kantorSub() {
     var d = state.kantor.data;

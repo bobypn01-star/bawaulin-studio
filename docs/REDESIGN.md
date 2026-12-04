@@ -123,3 +123,7 @@ Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila 
 - Kartu: judul, "Gaya:" (teks jalur setelah " · "), konsep, alasan gaya, suara, uji ringkas (dibuka/ditutup), gambar hanya bila ada preview. Rencana lama (3–5 alternatif, jalur campuran, preview gambar) tetap tampil di kelompok "Lainnya". Panel detail + zoom gambar diganti isi kartu langsung.
 - Pilihan tetap satu radio + "Tidak ada yang cocok" + catatan; format data tidak berubah (`alternatif_dipilih` = id, `pilihan_pemilik` "ganti_konsep"). Target sentuh ≥ 44 px (diuji); pilihan ditandai centang + teks, bukan warna saja.
 - Demo: rencana #17 punya 9 alternatif teks (3 per jalur); #18 tetap format lama. Uji di `tests/e2e.cjs`.
+
+### Tahap 6 (2026-12-04): critique Rencana + Kantor (dual-agent)
+Skor penilai independen sebelum: 27/40; perbaikan: kartu konsep diringkas (detail dilipat), label "Pilih konsep lain (N)", kesehatan bermasalah tampil di atas adegan Kantor.
+Skor sesudah tidak dinilai ulang independen. Detail, temuan, dan yang ditunda: `docs/critique-2026-12-04-rencana-kantor.md`.

@@ -61,6 +61,7 @@ async function demo(browser, w, h, shots) {
   assert.strictEqual(await page.locator('.krow-lapor.is-macet').count(), 1);
   const kes = await page.locator('.khealth').textContent();
   assert.ok(/Kesehatan kantor/.test(kes) && /Perlu perhatian/.test(kes) && /Peringatan/.test(kes) && /Info/.test(kes), kes);
+  assert.strictEqual(await page.evaluate(() => document.querySelector('.khealth').compareDocumentPosition(document.querySelector('.office')) & Node.DOCUMENT_POSITION_FOLLOWING), 4, 'kesehatan bermasalah tampil di atas adegan');
   await layout(page, `demo ${w}`);
   if (shots) await page.screenshot({ path: path.join(SHOTS, 'kantor.png'), animations: 'disabled' });
 

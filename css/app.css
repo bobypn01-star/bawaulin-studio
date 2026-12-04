@@ -754,3 +754,5 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .alt-uji { margin-top: 6px; }
 .alt-uji > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-2); padding: 0 4px; }
 .alt-uji > summary:focus-visible { outline: 2px solid var(--orange); border-radius: 6px; }
+.alt-row .alt-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.alt-uji > .alt-why { margin: 0 4px 8px; }
