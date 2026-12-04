@@ -18,7 +18,7 @@ OWN-WORLD: Dasar hijau-hutan sangat gelap (bukan abu netral), permukaan berlapis
 
 STORY: Pemilik membuka app, langsung melihat "Keputusan hari ini" (video perlu acc + rencana perlu dinilai, masing-masing dengan tenggat), memutuskan di tempat dengan Urungkan, lalu melihat dua slot tayang hari ini sebagai tiket pos.
 
-FIRST VIEWPORT: Topbar ringkas (nama, waktu muat, muat ulang). Di bawahnya "Jalur hari ini": strip horizontal dua tiket slot (11.22 · 19.22) dengan judul video yang mengisinya & status IG/TikTok. Lalu panel "Keputusan hari ini" berisi baris keputusan bertenggat (video → tombol Tonton & putuskan; rencana → Nilai). Kartu video pertama dengan poster ≤ 42vh dan Acc/Revisi terlihat tanpa gulir di 390×844. Tab bar bawah standar.
+FIRST VIEWPORT: Topbar ringkas (nama, waktu muat, muat ulang). "Keputusan hari ini" (maks. 3 pos bertenggat, sisanya "Tampilkan N lagi"). Lalu kartu video ringkas: poster 9:16 kiri (ketuk = tonton di modal), judul + Acc (oranye) + Revisi di kanan — Acc terlihat tanpa gulir di 390×844 dan 360×780. Tiket dua slot tayang di bawah daftar video. Tab bar bawah standar.
 
 FORM: Papan pos pendakian / register simaksi basecamp, posisi 3 dari daftar bertingkat (1 peta topografi, 2 tiket kereta, 3 papan pos, 4 papan keberangkatan, 5 pendakian malam/reflektor, 6 kuitansi warung, 7 batik). seed:fc68fe968089eb6b (roll degraded, tanpa challenger).
 

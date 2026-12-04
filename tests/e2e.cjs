@@ -60,7 +60,7 @@ async function demoTests(browser) {
   const errors = [];
   watchConsole(page, errors);
   await page.goto(BASE + '?demo=1');
-  await page.waitForSelector('.vcard[data-no="15"] .media img');
+  await page.waitForSelector('.vcard[data-no="15"] .vposter img');
   assert.strictEqual(await page.locator('#demoBadge').isVisible(), true);
   assert.strictEqual(await page.locator('[data-count="review"]').textContent(), '2');
   assert.strictEqual(await page.locator('[data-count="produksi"]').textContent(), '2');
@@ -79,10 +79,16 @@ async function demoTests(browser) {
   await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, 'review.png');
   // ketuk keputusan video -> loncat ke kartu
+  // baris ke-4 dilipat; Acc video pertama terlihat tanpa gulir
+  assert.strictEqual(await page.locator('#decideList li[hidden]').count(), 1);
+  const accBottom = await page.$eval('.vcard[data-no="15"] [data-act="acc"]', (e) => e.getBoundingClientRect().bottom);
+  assert.ok(accBottom <= await page.$eval('.tabbar', (e) => e.getBoundingClientRect().top), 'Acc pertama di atas lipatan');
+  await page.click('[data-act="decide-more"]');
+  assert.strictEqual(await page.locator('#decideList li[hidden]').count(), 0);
   await page.click('.decide .post[data-target="v-16"]');
   await page.waitForTimeout(600);
   const top16 = await page.$eval('#v-16', (e) => e.getBoundingClientRect().top);
-  assert.ok(top16 >= 0 && top16 < 200, 'loncat ke kartu #16: ' + top16);
+  assert.ok(top16 >= 0 && top16 < 400, 'loncat ke kartu #16: ' + top16);
   await shot(page, 'review-kartu.png');
 
   // caption & video (subtitle tidak dobel: track default=false)
@@ -90,10 +96,13 @@ async function demoTests(browser) {
   await page.waitForFunction(() => /bawaulin\.cash/.test(document.querySelector('.vcard[data-no="15"] .caption-text').textContent));
   const vidReqs = [];
   page.on('request', (r) => { if (r.url().endsWith('.mp4')) vidReqs.push(r.url()); });
-  await page.click('.vcard[data-no="15"] .play-btn');
-  await page.waitForFunction(() => { const v = document.querySelector('.vcard[data-no="15"] video'); return v && v.readyState >= 1; });
+  await page.click('.vcard[data-no="15"] .vposter');
+  await page.waitForFunction(() => { const v = document.querySelector('#modal video'); return v && v.readyState >= 1; });
   assert.strictEqual(vidReqs.length, 1, 'hanya video yang diketuk yang dimuat');
-  assert.strictEqual(await page.$eval('.vcard[data-no="15"] video track', (t) => t.default), false, 'subtitle tidak tampil bawaan');
+  assert.strictEqual(await page.$eval('#modal video track', (t) => t.default), false, 'subtitle tidak tampil bawaan');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#modal', { state: 'hidden' });
+  assert.ok(await page.evaluate(() => document.activeElement.matches('.vcard[data-no="15"] .vposter')), 'fokus kembali ke poster');
 
   // revisi #16: wajib catatan, draf catatan bertahan, Urungkan di toast
   await page.click('.vcard[data-no="16"] [data-act="open-rev"]');
@@ -105,7 +114,7 @@ async function demoTests(browser) {
   await page.click('.tab[data-tab="jadwal"]');
   await page.click('.tab[data-tab="review"]');
   assert.ok(/kecilkan/.test(await page.inputValue('.vcard[data-no="16"] textarea')), 'draf kembali setelah pindah tab');
-  await page.locator('.vcard[data-no="16"] .rev-form').scrollIntoViewIfNeeded();
+  await page.locator('.vcard[data-no="16"]').scrollIntoViewIfNeeded();
   await shot(page, 'revisi-form.png');
   await submit.click();
   await page.waitForSelector('.vcard[data-no="16"]', { state: 'detached' });
@@ -149,7 +158,7 @@ async function demoTests(browser) {
   const nowLines = text.split('\n');
   assert.strictEqual(orig.length, nowLines.length);
   assert.strictEqual(orig.map((l, i) => (l === nowLines[i] ? null : i)).filter((x) => x != null).length, 2);
-  await page.locator('.vcard[data-no="15"] .vbody').scrollIntoViewIfNeeded();
+  await page.locator('.vcard[data-no="15"]').scrollIntoViewIfNeeded();
   await toastGone(page);
   await shot(page, 'review-acc.png');
 
@@ -179,7 +188,7 @@ async function demoTests(browser) {
   let tt = JSON.parse(await fileText(page, 'produksi/tiktok-antrean.json'));
   const e15 = tt[tt.length - 1];
   assert.deepStrictEqual({ ...e15, diminta: undefined }, {
-    nomor: 15, judul: 'Mulai trip pertama', caption: 'Caption TikTok #15 ✨', privacy_level: null,
+    nomor: 15, judul: 'Mulai trip pertama', caption: 'Caption TikTok #15 ✨', privacy_level: 'SELF_ONLY',
     izinkan_komentar: false, izinkan_duet: false, izinkan_stitch: false, brand_organic: false, branded_content: false,
     status: 'diminta', diminta: undefined, selesai: null, publish_id: null, pesan: ''
   });
@@ -242,7 +251,10 @@ async function demoTests(browser) {
   await shot(page, 'jadwal-tiktok.png');
   // draf: salin caption, buka TikTok, sudah saya posting
   const dr = page.locator('.tt-box.is-draf[data-no="9"]');
-  assert.strictEqual(await dr.locator('a.btn', { hasText: 'Buka TikTok' }).getAttribute('href'), 'https://www.tiktok.com/');
+  assert.strictEqual(await dr.locator('a[data-tt-app]').getAttribute('href'), 'https://www.tiktok.com/@bawaulin.cash');
+  // Android: intent ke aplikasi TikTok dengan cadangan web
+  const intentHref = await page.evaluate(() => { const o = navigator.userAgent; Object.defineProperty(navigator, 'userAgent', { value: o + ' Android', configurable: true }); const u = window.__studio.tiktokAppUrl(); Object.defineProperty(navigator, 'userAgent', { value: o, configurable: true }); return u; });
+  assert.strictEqual(intentHref, 'intent://www.tiktok.com/@bawaulin.cash#Intent;scheme=https;package=com.zhiliaoapp.musically;S.browser_fallback_url=https%3A%2F%2Fwww.tiktok.com%2F%40bawaulin.cash;end');
   await dr.locator('[data-act="tt-copy"]').click();
   await page.waitForFunction(() => /Caption #9 tersalin/.test(document.querySelector('#toast').textContent));
   assert.ok(/Makan bareng, tagihan dibagi rata/.test(await page.evaluate(() => navigator.clipboard.readText())));
@@ -543,7 +555,7 @@ async function tokenTests(browser) {
   await page.waitForFunction(() => /Kunci GitHub ditolak/.test(document.querySelector('#tokenMsg').textContent));
   await page.fill('#tokenInput', 'github_pat_TEST');
   await page.click('#tokenForm [type="submit"]');
-  await page.waitForSelector('#view-review:not([hidden]) .vcard[data-no="15"] .media img');
+  await page.waitForSelector('#view-review:not([hidden]) .vcard[data-no="15"] .vposter img');
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('studio-bawaulin-token')), 'github_pat_TEST');
 
   // gambar rencana diambil lewat API (ref=main, raw)

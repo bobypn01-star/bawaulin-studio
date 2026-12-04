@@ -599,6 +599,17 @@
   var BC_URL = 'https://www.tiktok.com/legal/page/global/bc-policy/en';
   var COMPOSIO_TIKTOK_URL = 'https://dashboard.composio.dev/~/org/connect/apps/tiktok';
   var TIKTOK_APP_URL = 'https://www.tiktok.com/';
+  /* Buka aplikasi TikTok di profil akun. iOS/Android: tautan tiktok.com diteruskan ke aplikasi bila terpasang;
+     Android memakai intent agar aplikasi pasti terbuka, dengan cadangan ke web. */
+  function tiktokAppUrl() {
+    var u = state.tt.creator && state.tt.creator.username;
+    var web = TIKTOK_APP_URL + (u ? '@' + encodeURIComponent(u) : '');
+    if (/Android/i.test(navigator.userAgent || '')) {
+      return 'intent://www.tiktok.com/' + (u ? '@' + encodeURIComponent(u) : '') +
+        '#Intent;scheme=https;package=com.zhiliaoapp.musically;S.browser_fallback_url=' + encodeURIComponent(web) + ';end';
+    }
+    return web;
+  }
 
   function parseAntrean(text) {
     var v = JSON.parse(String(text || '').trim() || '[]');
@@ -610,6 +621,12 @@
     return null;
   }
   function privacyLabel(p) { return PRIVACY_LABEL[p] || p || ''; }
+  /* Mode draf: TikTok mengabaikan privasi untuk draf, tetapi entri tetap memakai nilai yang sah
+     (tipe sama dengan entri lama). Pilih yang paling aman: "Hanya saya". */
+  function draftPrivacy() {
+    var o = (state.tt.creator && state.tt.creator.privacy_level_options) || [];
+    return o.indexOf('SELF_ONLY') >= 0 || !o.length ? 'SELF_ONLY' : o[o.length - 1];
+  }
   function ttDraftMode() { return !!(state.tt.creator && state.tt.creator.aplikasi_teraudit === false); }
   /* Alasan gagal dari TikTok dalam bahasa pemilik */
   function ttReason(pesan) {
@@ -687,7 +704,7 @@
       (e.selesai || e.diminta ? '<span class="muted small">Masuk draf ' + esc(isoLabel(e.selesai || e.diminta)) + '</span>' : '') +
       '<div class="tt-draf-actions">' +
       '<button class="btn btn-ghost btn-sm" type="button" data-act="tt-copy" data-tt="' + no + '">' + icon('copy') + 'Salin caption</button>' +
-      '<a class="btn btn-tiktok btn-sm" href="' + TIKTOK_APP_URL + '" target="_blank" rel="noopener">' + icon('tiktok') + 'Buka TikTok' + icon('external', 'ico-sm') + '</a>' +
+      '<a class="btn btn-tiktok btn-sm" data-tt-app href="' + esc(tiktokAppUrl()) + '" target="_blank" rel="noopener">' + icon('tiktok') + 'Buka aplikasi TikTok</a>' +
       '<button class="btn btn-primary btn-sm" type="button" data-act="tt-posted" data-tt="' + no + '"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('check') + 'Sudah saya posting') + '</button>' +
       '</div></div>';
   }
@@ -888,7 +905,7 @@
       nomor: no,
       judul: row ? row.judul : '',
       caption: v.caption,
-      privacy_level: v.draft ? null : v.priv,
+      privacy_level: v.draft ? draftPrivacy() : v.priv,
       izinkan_komentar: v.draft ? false : f.komentar.checked,
       izinkan_duet: v.draft ? false : f.duet.checked,
       izinkan_stitch: v.draft ? false : f.stitch.checked,
@@ -1233,6 +1250,13 @@
       playBtnHtml() + '</div>';
   }
 
+  /* poster besar di kartu Hari ini: ketuk -> modal layar penuh untuk menonton */
+  function posterBtnHtml(row) {
+    if (!row.videoPath) return '<div class="vposter">' + icon('film') + '</div>';
+    return '<button class="vposter" type="button" data-act="modal" data-poster="' + esc(row.posterPath) + '" aria-label="Tonton video #' + row.no + ': ' + esc(row.judul) + '">' +
+      '<span class="ph skel-bg" aria-hidden="true"></span><span class="play-btn" aria-hidden="true">' + icon('play') + '</span></button>';
+  }
+
   function thumbHtml(row) {
     if (!row.videoPath) return '<div class="thumb">' + icon('film') + '</div>';
     return '<button class="thumb" type="button" data-act="modal" data-no="' + row.no + '" data-poster="' + esc(row.posterPath) + '" aria-label="Putar video #' + row.no + '">' +
@@ -1318,20 +1342,26 @@
     waiting.forEach(function (r, i) {
       var due = slots[filled + i];
       posts.push({ kind: 'video', t: due.getTime(), html: '<li><button class="post is-video" type="button" data-act="jump" data-target="v-' + r.no + '">' +
-        '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>#' + r.no + ' ' + esc(r.judul) + '</b><span>Tonton lalu Acc atau Revisi</span></span>' +
+        '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>#' + r.no + ' ' + esc(r.judul) + '</b><span>Tonton & putuskan</span></span>' +
         '<span class="post-due' + (isSoon(due) ? ' soon' : '') + '"><b>' + MD.timeLabel(due) + '</b><span>' + esc(fmtDay(due)) + ' · ' + esc(leftLabel(due)) + '</span></span></button></li>' });
     });
     pendingPlans().forEach(function (e) {
       var d = parseSesi(e.sesi);
       posts.push({ kind: 'plan', t: d ? d.getTime() : Infinity, html: '<li><button class="post is-plan" type="button" data-act="goto" data-tab="produksi">' +
-        '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>Rencana #' + e.nomor + ' ' + esc(e.judul || '') + '</b><span>Setujui atau ganti konsep</span></span>' +
+        '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>Rencana #' + e.nomor + ' ' + esc(e.judul || '') + '</b><span>Nilai rencana</span></span>' +
         (d ? '<span class="post-due' + (isSoon(d) ? ' soon' : '') + '"><b>' + MD.timeLabel(d) + '</b><span>' + esc(fmtDay(d)) + ' · ' + esc(leftLabel(d)) + '</span></span>' : '<span></span>') + '</button></li>' });
     });
     posts.sort(function (a, b) { return a.t - b.t; });
     var h = '<section class="card decide" aria-labelledby="decideH"><div class="card-head"><h2 id="decideH">Keputusan hari ini</h2>' +
-      (posts.length ? countPill(posts.length + ' menunggu', 'wait') : '') + '</div>';
+      (posts.length ? countPill(posts.length + ' · urut tenggat', 'wait') : '') + '</div>' +
+      '';
     if (!posts.length) return h + '<div class="decide-done">' + icon('checkCircle') + '<span>Tidak ada yang perlu diputuskan. Video baru datang setelah sesi ' + esc(nextSessionText()) + '.</span></div></section>';
-    return h + '<p class="small muted">Diurutkan menurut tenggat: video sebelum slot tayangnya, rencana sebelum sesinya mulai.</p><ol class="posts">' + posts.map(function (p) { return p.html; }).join('') + '</ol></section>';
+    var LIMIT = 3, open = state.decideOpen || posts.length <= LIMIT;
+    var list = '<ol class="posts" id="decideList">' + posts.map(function (p, i) {
+      return i >= LIMIT && !open ? p.html.replace('<li>', '<li hidden>') : p.html;
+    }).join('') + '</ol>';
+    var more = open ? '' : '<button type="button" class="more-btn decide-more" data-act="decide-more" aria-controls="decideList" aria-expanded="false">Tampilkan ' + (posts.length - LIMIT) + ' lagi' + icon('chevronDown', 'ico-sm') + '</button>';
+    return h + list + more + '</section>';
   }
 
   function renderReview() {
@@ -1339,7 +1369,7 @@
     var rows = rowsBy(function (r) { return !r.posted && (r.acc === 'wait' || (r.acc === 'ok' && state.recentAcc[r.no])); });
     var w = MD.wib(now());
     var h = pageHead('Hari ini', esc(HARI_PANJANG[w.dow] + ', ' + MD.dateLabel(now()).replace(/^\w+, /, '')));
-    h += decisionsHtml(waiting) + ticketsHtml();
+    h += decisionsHtml(waiting);
     h += sectionHead('Video menunggu acc', 'inbox', waiting.length ? countPill(waiting.length, 'wait') : '');
     if (!rows.length) {
       h += emptyHtml('checkCircle', 'Semua video sudah diputuskan', 'Video baru muncul setelah sesi produksi ' + nextSessionText() + '.');
@@ -1347,23 +1377,25 @@
     rows.forEach(function (r) {
       var busy = state.busy[r.no];
       if (r.acc === 'ok') {
-        h += '<article class="vcard card-acc' + (state.justAcc === r.no ? ' just-acc' : '') + '" data-no="' + r.no + '" id="v-' + r.no + '">' + mediaHtml(r, true) +
-          '<div class="vbody"><div class="meta">' + badge('ok', 'Acc') + '<span>#' + r.no + '</span></div><h3>' + esc(r.judul) + '</h3>' +
+        h += '<article class="vcard card-acc' + (state.justAcc === r.no ? ' just-acc' : '') + '" data-no="' + r.no + '" id="v-' + r.no + '"><div class="vtop">' + posterBtnHtml(r) +
+          '<div class="vside"><div class="meta">' + badge('ok', 'Acc') + '<span>#' + r.no + '</span></div><h3>' + esc(r.judul) + '</h3>' +
           '<div class="vstate">' + icon('instagram') + '<span>Tayang di Instagram <b>' + esc(slotLabelFor(r.no)) + '</b></span></div>' +
-          ttLineHtml(r, { also: true }) +
-          '<div class="item-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="unacc"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan acc') + '</button></div></div></article>';
+          '<button class="btn btn-quiet btn-sm" type="button" data-act="unacc"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan acc') + '</button></div></div>' +
+          '<div class="vbottom">' + ttLineHtml(r, { also: true }) + '</div></article>';
         return;
       }
-      h += '<article class="vcard" data-no="' + r.no + '" id="v-' + r.no + '">' + mediaHtml(r, true) +
-        '<div class="vbody"><div class="meta">' + badge('wait', 'Menunggu acc') + '<span>#' + r.no + (r.tanggal ? ' · dibuat ' + esc(shortDate(r.tanggal).toLowerCase()) : '') + '</span></div>' +
+      h += '<article class="vcard" data-no="' + r.no + '" id="v-' + r.no + '"><div class="vtop">' + posterBtnHtml(r) +
+        '<div class="vside"><div class="meta">' + badge('wait', 'Menunggu acc') + '<span>#' + r.no + '</span></div>' +
         '<h3>' + esc(r.judul) + '</h3>' +
+        '<span class="small muted">Ketuk poster untuk menonton</span>' +
+        '<div class="actions vactions" data-role="main-actions">' +
+        '<button class="btn btn-primary" type="button" data-act="acc"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Acc') + '</button>' +
+        '<button class="btn btn-rev" type="button" data-act="open-rev"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Revisi</button></div></div></div>' +
+        '<div class="vbottom">' + revFormHtml(r.no, '') +
         (r.catatan ? '<div class="note note-info"><span class="note-label">Catatan produksi</span>' + esc(r.catatan) + '</div>' : '') +
-        captionHtml(r) +
-        '<div class="actions" data-role="main-actions">' +
-        '<button class="btn btn-rev" type="button" data-act="open-rev"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Revisi</button>' +
-        '<button class="btn btn-primary" type="button" data-act="acc"' + (busy ? ' disabled' : '') + '>' + (busy ? '<i class="spinner" aria-hidden="true"></i>Menyimpan…' : icon('check') + 'Acc') + '</button></div>' +
-        revFormHtml(r.no, '') + '</div></article>';
+        captionHtml(r) + '</div></article>';
     });
+    h += ticketsHtml();
     return h;
   }
 
@@ -1773,9 +1805,17 @@
         var target = document.getElementById(t.getAttribute('data-target'));
         if (target) {
           target.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-          var btn = target.querySelector('.play-btn, [data-act="acc"]');
+          var btn = target.querySelector('.vposter, [data-act="acc"]');
           if (btn) btn.focus({ preventScroll: true });
         }
+        break;
+      }
+      case 'decide-more': {
+        state.decideOpen = true;
+        $$('#decideList li[hidden]').forEach(function (li) { li.hidden = false; });
+        var firstNew = $('#decideList li:nth-child(4) .post');
+        t.remove();
+        if (firstNew) firstNew.focus();
         break;
       }
       case 'acc': doAction(no, 'acc'); break;
@@ -1951,5 +1991,5 @@
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { /* abaikan */ }); });
   }
 
-  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render };
+  window.__studio = { state: state, CFG: CFG, demo: DEMO, load: load, render: render, tiktokAppUrl: tiktokAppUrl };
 })();

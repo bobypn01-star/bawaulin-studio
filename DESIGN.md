@@ -37,7 +37,7 @@ Status selalu ditulis sebagai warna teks + latar tint 10–11% (tanpa garis samp
 - **Keputusan hari ini** (`.decide .posts .post`): baris tombol ≥ 60 px; penanda pos berbentuk belah ketupat
   (amber = video, oranye = rencana) pada garis jalur bertitik; tenggat di kanan (jam besar + "hari · sisa"), amber < 3 jam.
 - **Tiket slot** (`.ticket`): dua kolom, takik setengah lingkaran di kiri/kanan, garis sobek putus-putus, jam besar, judul 2 baris, lencana IG/TikTok.
-- **Kartu video** (`.vcard`): poster 9:16 maks. 42vh, aksi `Revisi` (garis merah) + `Acc` (oranye) dalam grid 1 : 1.4.
+- **Kartu video** (`.vcard .vtop`): poster 9:16 116 px di kiri (ketuk = modal), kanan: status, judul, `Acc` (oranye) di atas `Revisi` (garis merah); bawah: form revisi, catatan produksi, caption.
 - **Baris TikTok** (`.tt-line`): satu bahasa di semua tempat — lencana status + satu aksi.
 - **Sheet** (`.sheet`): handle, kepala dengan tombol tutup 44 px, isi bergulir, kaki dengan galat, persetujuan, tombol, petunjuk alasan nonaktif.
 - **Tombol**: `.btn-primary` (oranye), `.btn-ghost`, `.btn-quiet` (aksi pembatalan), `.btn-rev` (merah, hanya Revisi/Ganti ide), `.btn-tiktok`. Semua ≥ 44 px.

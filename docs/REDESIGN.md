@@ -33,8 +33,9 @@ Pemilik tidak bisa ditanya selama sesi; semua keputusan di bawah diambil sendiri
 - POSTING.md, STATUS.md, rencana.json, tiktok-antrean.json, tiktok-creator.json: kolom/kunci sama; PUT + sha + coba ulang 409 tetap.
 - "Ganti konsep" (pilih alternatif) tetap ditulis sebagai `status: "ditolak"`, `pilihan_pemilik: "ganti_konsep"`,
   `alternatif_dipilih` — hanya bahasanya di UI yang positif ("Pakai Pilihan 3"). Pesan commit tetap "Studio: tolak rencana #N".
-- **Mode draf TikTok** menulis entri dengan kunci yang sama, tetapi `privacy_level: null` dan izin/pengungkapan `false`
-  (TikTok mengabaikannya untuk draf). ⚠️ Pastikan pekerja posting menerima `null` saat `aplikasi_teraudit=false`.
+- **Mode draf TikTok** menulis entri dengan kunci dan tipe yang sama: `privacy_level: "SELF_ONLY"` (nilai sah paling aman,
+  diabaikan TikTok untuk draf; bila tidak ada di `privacy_level_options`, opsi terakhir) dan izin/pengungkapan `false`.
+  Akses baca ke repo pekerja ditolak di sesi ini, jadi dipilih nilai yang pasti sudah diterima pekerja (sama dengan entri lama).
 - Commit baru: "Studio: batal revisi #N" (Revisi → ⏳, catatan revisi dikosongkan).
 - Catatan revisi yang belum dikirim disimpan di localStorage (`studio-bawaulin-revdraft`), tema di `studio-bawaulin-theme`.
 - PWA: `sw.js` versi `studio-v11`, network-first `cache:'no-cache'`, daftar shell memakai font Barlow.
@@ -67,9 +68,9 @@ Pemilik tidak bisa ditanya selama sesi; semua keputusan di bawah diambil sendiri
 | F23 | ✅ | Kosakata: Menunggu acc · Acc · Revisi · Tayang; rencana: Perlu dinilai · Disetujui · Konsep/Ide diganti |
 | F24 | ✅ | "Pilihan 1–5", "Gaya: …", "Ide:" |
 | F25 | ✅ | Tombol "Baca selengkapnya" (aria-expanded) |
-| F26 | ◐ | Poster maks. 42vh; baris Keputusan meloncat ke kartu. Acc pertama masih di bawah lipatan (lihat Lanjutan) |
+| F26 | ✅ | Kartu video ringkas (poster kiri → modal, Acc/Revisi kanan), Keputusan maks. 3 baris + "Tampilkan N lagi": Acc pertama terlihat tanpa gulir di 390×844 & 360×780 (diuji e2e) |
 | F27 | ✅ | Label tab 13 px, lencana 12–13 px, teks kecil ≥ 13 px |
-| F28 | ◐ | Label jujur + ikon tautan luar + langkah tertulis; belum ada deep link aplikasi |
+| F28 | ✅ | "Buka aplikasi TikTok" → profil akun: Android lewat `intent://…;package=com.zhiliaoapp.musically` dengan cadangan web, iOS lewat tautan universal tiktok.com |
 | F29 | ✅ | Dunia "papan pos jalur", Keputusan hari ini + tiket slot, Barlow |
 | F30 | ✅ | "Kirim juga ke TikTok" langsung di kartu setelah Acc |
 | F31 | ✅ | h1 → h2 (Keputusan, Slot, Video menunggu acc) → h3; diuji otomatis |
@@ -81,8 +82,7 @@ semua tab di 360×780 / 390×844 / 430×900, acc + urungkan, revisi (buat / urun
 rencana (setujui + urungkan / Pilihan N / tidak ada yang cocok + catatan / ganti ide / batalkan penilaian),
 panel TikTok mode draf (demo) dan mode lengkap (token, kreator teraudit), fokus terkunci & kembali, tema terang.
 
-## Lanjutan (bila ada sesi berikutnya)
-1. Konfirmasi pekerja posting TikTok menerima `privacy_level: null` untuk entri draf (atau ubah ke nilai yang diharapkannya).
-2. Pertimbangkan versi ringkas kotak Keputusan (dilipat setelah dibaca) agar Acc video pertama terlihat tanpa gulir (F26).
-3. Deep link aplikasi TikTok (F28) bila ada skema yang andal untuk Android & iOS.
-4. Critique segar oleh penilai lain untuk mengonfirmasi skor 32/40; uji tema terang di HP nyata.
+## Lanjutan
+Sesi 2026-12-04 menyelesaikan sisa: F26 (Acc di atas lipatan), F28 (deep link TikTok), privasi draf bernilai sah,
+dan critique segar oleh penilai terpisah (`docs/critique-2026-12-04-segar.md`). Tidak ada pekerjaan wajib yang tersisa;
+temuan baru dari critique segar dicatat di berkas itu beserta statusnya.

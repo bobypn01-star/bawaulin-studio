@@ -97,7 +97,8 @@ img, video { display: block; max-width: 100%; }
 button, input, textarea, select { font: inherit; color: inherit; }
 a { color: var(--orange-text); text-underline-offset: 3px; text-decoration-thickness: 1px; }
 h1, h2, h3 { margin: 0; line-height: 1.2; text-wrap: balance; }
-p { margin: 0; text-wrap: pretty; }
+p, li { text-wrap: pretty; }
+p { margin: 0; }
 code { font-family: ui-monospace, "SF Mono", Menlo, monospace; font-size: .88em; background: var(--surface-3); padding: 1px 5px; border-radius: 5px; }
 [hidden] { display: none !important; }
 :focus-visible { outline: 2px solid var(--orange); outline-offset: 2px; border-radius: 6px; }
@@ -606,3 +607,26 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
   .tab-label { font-size: 12.5px; }
   .actions { grid-template-columns: 1fr 1.25fr; }
 }
+
+/* ===== Kartu video ringkas (Hari ini): poster kiri, keputusan kanan — Acc terlihat tanpa gulir ===== */
+.vtop { display: grid; grid-template-columns: 116px 1fr; gap: 14px; padding: 12px; }
+.vposter {
+  position: relative; width: 116px; aspect-ratio: 9 / 16; border-radius: 10px; overflow: hidden; padding: 0;
+  background: #000; border: 1px solid var(--line); display: grid; place-items: center; color: var(--text-3); cursor: pointer;
+}
+.vposter img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.vposter .ph { position: absolute; inset: 0; }
+.vposter .media-chip { top: 6px; left: 6px; font-size: 13px; padding: 2px 6px; z-index: 1; }
+.vposter .play-btn { position: relative; width: 44px; height: 44px; z-index: 1; }
+.vposter .play-btn .ico { width: 18px; height: 18px; margin-left: 2px; }
+.vposter:hover .play-btn { background: rgba(0, 0, 0, .78); }
+.vside { min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+.vside h3 { font-size: 18px; font-weight: 700; }
+.vside .btn-quiet { align-self: flex-start; margin-left: -10px; }
+.vactions { grid-template-columns: 1fr; margin-top: auto; gap: 8px; }
+.vbottom { display: flex; flex-direction: column; gap: 12px; padding: 0 12px 12px; }
+.vbottom:empty { display: none; }
+.vbottom > .disclosure { border-bottom: 0; }
+.vbottom .tt-line { border-top: 0; padding-top: 0; }
+.decide-sub { margin: -2px 0 2px; }
+.decide-more { margin: 0 0 4px 30px; }
