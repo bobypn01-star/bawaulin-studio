@@ -104,3 +104,16 @@ Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila 
   masih "baru". Pembaca juga menerima `teks` (format backlog lama) sebagai pengganti `isi`. Draf perintah disimpan di HP.
 - Demo: `demo/kantor/status.json` (6 karyawan, 4 status) dan `demo/kantor/perintah.json`. sw `studio-v13`.
 - Uji: `node tests/kantor.cjs`. `impeccable detect` 0 temuan.
+
+### Tahap 4 (2026-12-04): jam lapor, kesehatan kantor, critique tab Kantor
+- Tiap karyawan menampilkan "lapor X menit lalu" (`diperbarui` entri, cadangan `diperbarui` global). Status "bekerja" tanpa laporan > 60 mnt →
+  lencana teks + ikon **Mungkin macet** (di daftar dan detail). Format lama tanpa `diperbarui` per entri tetap terbaca.
+- Panel **Kesehatan kantor** (`kantor/kesehatan.json`): status + maks 5 temuan (severity sebagai teks, urut terparah). Berkas hilang/rusak → panel tidak tampil, tanpa error.
+- Critique tab Kantor (⚠️ DEGRADED: single-context, tanpa sub-agen; `impeccable detect` 0 temuan). Temuan diperbaiki:
+  - Tinggi: panel kesehatan di atas daftar mendorong daftar karyawan ke bawah lipatan → panel ditaruh sesudah daftar.
+  - Sedang: adegan piksel melebar penuh di desktop → lebar maks 480 px, di tengah.
+  - Sedang: penanda macet hanya warna → ditambah teks "Mungkin macet" + ikon peringatan.
+  Tidak diperbaiki (rendah): nama meja pantry "Perencana" mengulang papan meja.
+- Bug: JSON rusak di status/perintah melempar galat di handler sukses `.then(ok, err)` sehingga tab Kantor macet di kerangka muat selamanya
+  (`loading` tak pernah di-reset) → diganti `.then(ok).catch(err)`; diuji di `tests/kantor.cjs` (`rusak`).
+- sw `studio-v14`. Demo: `status.json` dengan `diperbarui` per entri, `kesehatan.json` contoh.

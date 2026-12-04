@@ -654,7 +654,7 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 /* ===== Kantor: adegan 2D piksel + daftar tim + perintah ke Manajer ===== */
 .tab-ico { width: 40px; }
 .office {
-  position: relative; width: 100%; border-radius: var(--r); overflow: hidden;
+  position: relative; width: 100%; max-width: 480px; margin-inline: auto; border-radius: var(--r); overflow: hidden;
   border: 1px solid var(--plate-edge); background: #4f3b2a; box-shadow: var(--shadow);
 }
 .office-canvas { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
@@ -693,6 +693,15 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .kbar { height: 6px; border-radius: 3px; background: var(--surface-3); overflow: hidden; }
 .kbar i { display: block; height: 100%; background: var(--ok); border-radius: 3px; }
 .kempty-desks { padding: 0 2px; }
+.krow-lapor { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 13px; }
+.krow-lapor.is-macet { color: var(--wait); font-weight: 600; }
+.khealth { display: flex; flex-direction: column; gap: 8px; }
+.khealth-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.khealth-head .kh3 { margin: 0; }
+.khealth-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.khealth-list li { font-size: 14.5px; display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.khealth-sev { font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--text-2); }
+.khealth-do { flex-basis: 100%; }
 
 .kd-status { margin-bottom: 8px; }
 .kd-note { color: var(--text-2); font-size: 15px; margin-bottom: 12px; }

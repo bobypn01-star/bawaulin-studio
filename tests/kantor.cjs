@@ -53,6 +53,14 @@ async function demo(browser, w, h, shots) {
   // kanvas benar-benar tergambar
   const painted = await page.$eval('.office-canvas', (c) => c.width > 0 && c.getContext('2d').getImageData(10, 10, 1, 1).data[3] === 255);
   assert.ok(painted, 'kanvas tergambar');
+  // jam lapor per karyawan + penanda macet (bekerja > 60 menit tanpa laporan) + panel kesehatan
+  const lapor = await page.$$eval('.krow-lapor', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ').trim()));
+  assert.strictEqual(lapor.length, 6);
+  assert.ok(/lapor 8 menit lalu/.test(lapor[0]) && !/macet/.test(lapor[0]), lapor[0]);
+  assert.ok(/Mungkin macet/.test(lapor[5]) && /lapor 1 jam lalu/.test(lapor[5]), lapor[5]);
+  assert.strictEqual(await page.locator('.krow-lapor.is-macet').count(), 1);
+  const kes = await page.locator('.khealth').textContent();
+  assert.ok(/Kesehatan kantor/.test(kes) && /Perlu perhatian/.test(kes) && /Peringatan/.test(kes) && /Info/.test(kes), kes);
   await layout(page, `demo ${w}`);
   if (shots) await page.screenshot({ path: path.join(SHOTS, 'kantor.png'), animations: 'disabled' });
 
@@ -215,6 +223,21 @@ async function token(browser) {
   return errors.filter((e) => !/status of (404|409)/.test(e));
 }
 
+// JSON rusak tidak boleh membuat tab Kantor macet di kerangka muat; kesehatan hilang -> panel tidak ada
+async function rusak(browser) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors = [];
+  watch(page, errors);
+  await page.route('**/demo/kantor/status.json', (r) => r.fulfill({ status: 200, body: '{rusak' }));
+  await page.route('**/demo/kantor/perintah.json', (r) => r.fulfill({ status: 200, body: '{rusak' }));
+  await page.route('**/demo/kantor/kesehatan.json', (r) => r.fulfill({ status: 200, body: '{rusak' }));
+  await page.goto(BASE + '?demo=1#kantor');
+  await page.waitForSelector('#kOffice .notice-err', { timeout: 4000 });
+  assert.strictEqual(await page.locator('.khealth').count(), 0);
+  assert.strictEqual(await page.locator('#kOffice .skel').count(), 0);
+  assert.ok(/tidak bisa dibaca/.test(await page.locator('#kHist').textContent()), 'riwayat perintah: pesan JSON rusak');
+  return errors.filter((e) => !/Failed to load resource/.test(e));
+}
 (async () => {
   fs.mkdirSync(SHOTS, { recursive: true });
   const server = spawn('python3', ['-m', 'http.server', String(PORT), '--bind', '127.0.0.1'], { cwd: ROOT, stdio: 'ignore' });
@@ -225,6 +248,7 @@ async function token(browser) {
     const errs = []
       .concat(await demo(browser, 390, 844, true))
       .concat(await demo(browser, 360, 780, false))
+      .concat(await rusak(browser))
       .concat(await token(browser));
     await browser.close();
     if (errs.length) { console.error('Error konsol:\n' + errs.join('\n')); code = 1; } else console.log('kantor: semua lulus, tanpa error konsol');

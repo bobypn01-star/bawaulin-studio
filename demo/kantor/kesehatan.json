@@ -1,0 +1,4 @@
+{"diperbarui":"2026-12-03T09:50:00+07:00","status":"WARNING","perlu_claude":["LAPOR_BASI"],"temuan":[
+{"severity":"WARNING","komponen":"desainer-uiux","kode":"LAPOR_BASI","ringkas":"Desainer UI/UX berstatus bekerja tapi tidak lapor 90 menit.","tindakan":"Manajer memeriksa sesinya pada penjaga berikutnya.","perlu_claude":true},
+{"severity":"INFO","komponen":"publisher-sosmed","kode":"GAGAL_ULANG","ringkas":"Publisher Sosmed gagal sekali, dicoba ulang otomatis.","tindakan":"Tidak perlu tindakan.","perlu_claude":false}
+]}

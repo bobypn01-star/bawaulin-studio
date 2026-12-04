@@ -15,6 +15,7 @@
     rencana: 'produksi/rencana.json',
     kantorStatus: 'kantor/status.json',
     kantorPerintah: 'kantor/perintah.json',
+    kantorKesehatan: 'kantor/kesehatan.json',
     api: 'https://api.github.com'
   };
   var TOKEN_KEY = 'studio-bawaulin-token';
@@ -174,7 +175,7 @@
     recentAcc: {}, // nomor yang di-acc pada sesi ini (tetap tampil di Menunggu acc)
     tt: { loaded: false, creator: null, creatorError: null, list: [], sha: undefined, error: null },
     plan: { loaded: false, list: [], error: null },
-    kantor: { loaded: false, loading: false, data: null, missing: false, error: null, at: null },
+    kantor: { loaded: false, loading: false, data: null, missing: false, error: null, at: null, health: null },
     cmd: { list: [], error: null, broken: false, busy: false, draft: '', kategori: '', showAll: false }
   };
   var blobCache = {}; // key -> Promise<objectURL>
@@ -1725,7 +1726,7 @@
           id: String(k.id || 'k' + i), peran: String(k.peran || k.id || 'Karyawan'), sesi: k.sesi ? String(k.sesi) : '',
           tugas: k.tugas ? String(k.tugas) : '', tahap: k.tahap ? String(k.tahap) : '',
           progres: isFinite(p) ? Math.max(0, Math.min(100, Math.round(p))) : null,
-          mulai: k.mulai || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || ''
+          mulai: k.mulai || null, diperbarui: k.diperbarui || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || ''
         };
       })
     };
@@ -1753,25 +1754,49 @@
     return Math.round(min / 1440) + ' hari lalu';
   }
 
+  var K_MACET_MIN = 60;
+  /* Jam lapor per karyawan: diperbarui entri, cadangan diperbarui global (format lama). */
+  function laporInfo(k) {
+    var iso = k.diperbarui || (state.kantor.data && state.kantor.data.diperbarui) || null;
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return { iso: null, min: null, macet: false, text: '' };
+    var min = Math.max(0, Math.round((now().getTime() - d.getTime()) / 60000));
+    var t = min < 1 ? 'baru saja' : min < 60 ? min + ' menit lalu' : min < 60 * 48 ? Math.floor(min / 60) + ' jam lalu' : Math.round(min / 1440) + ' hari lalu';
+    return { iso: iso, min: min, macet: k.status === 'bekerja' && min > K_MACET_MIN, text: 'lapor ' + t };
+  }
+  var HEALTH_STATUS = { HEALTHY: ['ok', 'Sehat'], WARNING: ['wait', 'Perlu perhatian'], DEGRADED: ['wait', 'Terganggu'], CRITICAL: ['rev', 'Kritis'] };
+  var HEALTH_SEV = { INFO: 'Info', WARNING: 'Peringatan', DEGRADED: 'Terganggu', CRITICAL: 'Kritis', ERROR: 'Galat' };
+  function parseKesehatan(text) {
+    var v = JSON.parse(String(text || '').trim() || 'null');
+    if (!v || typeof v !== 'object' || Array.isArray(v)) return null;
+    var st = String(v.status || '').toUpperCase();
+    if (!HEALTH_STATUS[st]) return null;
+    var temuan = (Array.isArray(v.temuan) ? v.temuan : []).filter(function (t) { return t && typeof t === 'object'; });
+    var order = { CRITICAL: 0, ERROR: 0, DEGRADED: 1, WARNING: 2, INFO: 3 };
+    temuan.sort(function (a, b) { var x = order[String(a.severity || '').toUpperCase()], y = order[String(b.severity || '').toUpperCase()]; return (x == null ? 9 : x) - (y == null ? 9 : y); });
+    return { diperbarui: v.diperbarui || null, status: st, temuan: temuan, perlu: Array.isArray(v.perlu_claude) ? v.perlu_claude : [] };
+  }
+
   function loadKantor() {
     if (!state.src || state.kantor.loading) return Promise.resolve();
     state.kantor.loading = true;
     var src = state.src;
     var pS = src.getText(CFG.kantorStatus).then(function (r) {
       state.kantor.data = parseKantorStatus(r.text); state.kantor.error = null; state.kantor.missing = false;
-    }, function (e) {
+    }).catch(function (e) {
       if (e && e.status === 404) { state.kantor.data = null; state.kantor.missing = true; state.kantor.error = null; return; }
       if (e instanceof ApiError) { state.kantor.error = e.message; return; }
       state.kantor.error = 'Status kantor tidak bisa dibaca. Manajer akan menulis ulang saat penjaga berikutnya berjalan.';
     });
     var pC = src.getText(CFG.kantorPerintah).then(function (r) {
       state.cmd.list = parsePerintah(r.text); state.cmd.error = null;
-    }, function (e) {
+    }).catch(function (e) {
       if (e && e.status === 404) { state.cmd.list = []; state.cmd.error = null; return; }
       state.cmd.error = e instanceof ApiError ? e.message : 'Riwayat perintah tidak bisa dibaca. Perintah baru belum bisa dikirim agar riwayat tidak tertimpa.';
       state.cmd.broken = !(e instanceof ApiError);
     });
-    return Promise.all([pS, pC]).then(function () {
+    var pH = src.getText(CFG.kantorKesehatan).then(function (r) { state.kantor.health = parseKesehatan(r.text); }).catch(function () { state.kantor.health = null; });
+    return Promise.all([pS, pC, pH]).then(function () {
       if (!state.cmd.error) state.cmd.broken = false;
       state.kantor.loaded = true; state.kantor.loading = false; state.kantor.at = now();
       render();
@@ -1835,6 +1860,31 @@
     if (p == null) return '';
     return '<div class="kbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="Progres"><i style="width:' + p + '%"></i></div>';
   }
+  function laporRowHtml(k) {
+    var l = laporInfo(k);
+    if (!l.iso) return '';
+    return '<span class="krow-lapor small' + (l.macet ? ' is-macet' : ' muted') + '">' + (l.macet ? badge('wait', 'Mungkin macet', 'alert') + ' ' : '') + esc(l.text) + '</span>';
+  }
+  function healthHtml() {
+    var h = state.kantor.health;
+    if (!h) return '';
+    var s = HEALTH_STATUS[h.status], list = h.temuan.slice(0, 5), more = h.temuan.length - list.length;
+    var out = '<section class="khealth card pad" aria-labelledby="kHealthH"><div class="khealth-head"><h3 class="kh3" id="kHealthH">Kesehatan kantor</h3>' + badge(s[0], s[1], h.status === 'HEALTHY' ? 'checkCircle' : 'alert') + '</div>';
+    if (!list.length) out += '<p class="muted small">Tidak ada temuan.</p>';
+    else {
+      out += '<ul class="khealth-list">';
+      list.forEach(function (t) {
+        var sev = HEALTH_SEV[String(t.severity || '').toUpperCase()] || String(t.severity || 'Info');
+        out += '<li><b class="khealth-sev">' + esc(sev) + '</b> <span>' + esc(t.ringkas || t.kode || t.komponen || '') + '</span>' +
+          (t.tindakan ? '<span class="muted small khealth-do">Tindakan: ' + esc(t.tindakan) + '</span>' : '') + '</li>';
+      });
+      out += '</ul>';
+      if (more > 0) out += '<p class="muted small">+ ' + more + ' temuan lain.</p>';
+    }
+    var dd = h.diperbarui ? new Date(h.diperbarui) : null;
+    if (dd && !isNaN(dd.getTime())) out += '<p class="muted small khealth-when">Dicek ' + esc(agoLabel(h.diperbarui)) + '</p>';
+    return out + '</section>';
+  }
   function kantorListHtml() {
     var d = state.kantor.data, h = '<ul class="klist">';
     d.karyawan.forEach(function (k, i) {
@@ -1843,7 +1893,7 @@
         '<span class="krow-top"><strong>' + esc(k.peran) + '</strong>' + badge(s.badge, s.label, s.badge === 'muted' ? false : null) + '</span>' +
         (k.tugas ? '<span class="krow-task">' + esc(k.tugas) + '</span>' : '<span class="krow-task muted">Tidak ada tugas</span>') +
         (k.progres != null && k.status !== 'istirahat' ? '<span class="krow-prog">' + progressHtml(k.progres) + '<span class="muted small">' + k.progres + '%' + (k.tahap ? ' · ' + esc(k.tahap) : '') + '</span></span>' : '') +
-        icon('chevronRight', 'chev') + '</button></li>';
+        laporRowHtml(k) + icon('chevronRight', 'chev') + '</button></li>';
     });
     var hadir = d.karyawan.map(function (k) { var x = window.KantorOffice.deskFor(k); return x && x.key; });
     var kosong = window.KantorOffice.DESKS.filter(function (x) { return hadir.indexOf(x.key) < 0; }).map(function (x) { return x.full; });
@@ -1857,7 +1907,7 @@
     if (k.error && !k.data) return '<div class="notice notice-err">' + icon('alert') + '<div><b>Status kantor belum bisa dimuat.</b> ' + esc(k.error) +
       '<div class="row-actions"><button class="btn btn-ghost btn-sm" type="button" data-act="kantor-reload">' + icon('refresh') + 'Coba lagi</button></div></div></div>';
     if (!k.data || !k.data.karyawan.length) {
-      return officeHtml() + emptyHtml('users', k.missing ? 'Kantor belum dibuka' : 'Semua meja kosong',
+      return officeHtml() + healthHtml() + emptyHtml('users', k.missing ? 'Kantor belum dibuka' : 'Semua meja kosong',
         k.missing ? 'Status karyawan muncul di sini setelah Manajer mulai bekerja dan menulis laporan pertamanya.' : 'Belum ada karyawan yang tercatat. Manajer memperbarui daftar ini setiap penjaga berjalan.');
     }
     var h = officeHtml();
@@ -1866,7 +1916,7 @@
       h += '<div class="notice notice-warn">' + icon('clock') + '<div>Laporan terakhir ' + esc(agoLabel(k.data.diperbarui)) + '. Status di bawah mungkin sudah berubah; Manajer memperbaruinya setiap penjaga berjalan.</div></div>';
     }
     if (k.error) h += '<div class="notice notice-err">' + icon('alert') + '<div>Pembaruan terakhir gagal: ' + esc(k.error) + '</div></div>';
-    return h + kantorListHtml();
+    return h + kantorListHtml() + healthHtml();
   }
   function kantorSub() {
     var d = state.kantor.data;
@@ -2019,6 +2069,7 @@
       row('Tugas', k.tugas ? esc(k.tugas) : '<span class="muted">Tidak ada</span>') +
       row('Tahap', k.tahap ? esc(k.tahap) : '<span class="muted">—</span>') +
       row('Progres', k.progres != null ? '<span class="kd-prog">' + progressHtml(k.progres) + '<b>' + k.progres + '%</b></span>' : '<span class="muted">—</span>') +
+      row('Laporan', (function () { var l = laporInfo(k); return l.iso ? (l.macet ? badge('wait', 'Mungkin macet', 'alert') + ' ' : '') + esc(l.text) + (l.macet ? '<div class="muted small">Berstatus bekerja tapi tak ada laporan lebih dari 60 menit.</div>' : '') : '<span class="muted">—</span>'; })()) +
       row('Mulai', mulai && !isNaN(mulai.getTime()) ? esc(fmtWhen(mulai)) + ' <span class="muted">· ' + esc(agoLabel(k.mulai)) + '</span>' : '<span class="muted">—</span>') +
       row('Sesi', k.sesi ? '<code class="kd-sesi">' + esc(k.sesi) + '</code>' : '<span class="muted">—</span>') + '</dl>';
     var foot = (!DEMO && k.sesi && /^session_[A-Za-z0-9]+$/.test(k.sesi) ? '<a class="btn btn-ghost btn-block" href="https://claude.ai/code/' + encodeURIComponent(k.sesi) + '" target="_blank" rel="noopener">' + icon('external') + 'Buka sesi</a>' : '') +
