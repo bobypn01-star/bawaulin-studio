@@ -364,6 +364,7 @@
     }
     function done() { posterActive--; pumpPosters(); }
   }
+  function hideThumb(el) { var it = el.closest('.alt-item'); if (it) it.classList.add('no-thumb'); el.setAttribute('data-state', 'err'); }
   function loadPoster(el) {
     var path = el.getAttribute('data-poster');
     if (!path || el.getAttribute('data-state')) return;
@@ -373,12 +374,14 @@
         var img = new Image();
         img.alt = '';
         img.decoding = 'async';
+        if (el.hasAttribute('data-hide-err')) img.onerror = function () { hideThumb(el); };
         img.src = url;
         var ph = el.querySelector('.ph');
         if (ph) ph.remove();
         el.insertBefore(img, el.firstChild);
         el.setAttribute('data-state', 'done');
       }, function () {
+        if (el.hasAttribute('data-hide-err')) { hideThumb(el); return; }
         var ph = el.querySelector('.ph');
         if (ph) { ph.className = 'ph'; ph.textContent = 'Poster belum ada'; }
         el.setAttribute('data-state', 'err');
@@ -1225,10 +1228,13 @@
   function altItemHtml(e, a, i) {
     var sp = altSplit(a), rows = Array.isArray(a.uji_ringkas) ? a.uji_ringkas : [];
     var prev = a.preview ? MD.resolveRepoPath('produksi', a.preview) : '';
-    return '<div class="alt-item"><label class="alt-card alt-row" data-alt="' + esc(a.id) + '"><input type="radio" name="alt" value="' + esc(a.id) + '" aria-label="Pilihan ' + (i + 1) + ': ' + esc(a.judul || a.id) + '">' +
-      (prev ? '<span class="alt-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '"><span class="ph skel-bg" aria-hidden="true"></span></span>' : '') +
+    var lbl = 'Pilihan ' + (i + 1) + ': ' + (a.judul || a.id);
+    return '<div class="alt-item' + (prev ? ' has-thumb' : '') + '">' +
+      (prev ? '<button type="button" class="alt-thumb" data-act="zoom" data-hide-err="1" data-label="' + esc('Contoh gaya, bukan video final. ' + lbl) + '" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar contoh gaya ' + esc(lbl) + '"><span class="ph skel-bg" aria-hidden="true"></span></button>' : '') +
+      '<label class="alt-card alt-row" data-alt="' + esc(a.id) + '"><input type="radio" name="alt" value="' + esc(a.id) + '" aria-label="' + esc(lbl) + '">' +
       '<span class="alt-body"><span class="alt-id">Pilihan ' + (i + 1) + (sp.gaya ? ' · Gaya: ' + esc(sp.gaya) : '') + '</span><b>' + esc(a.judul || a.id) + '</b>' +
       (a.konsep ? '<span class="alt-desc">' + esc(a.konsep) + '</span>' : '') +
+      (prev ? '<span class="alt-sample small muted">Contoh gaya — bukan video final</span>' : '') +
       '</span><span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>' +
       (a.alasan_gaya || a.suara || rows.length ? '<details class="alt-uji"><summary>Alasan, suara' + (rows.length ? ' &amp; ' + rows.length + ' adegan' : '') + '</summary>' +
         (a.alasan_gaya ? '<p class="alt-why small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</p>' : '') +
@@ -1782,7 +1788,7 @@
           id: String(k.id || 'k' + i), peran: String(k.peran || k.id || 'Karyawan'), sesi: k.sesi ? String(k.sesi) : '',
           tugas: k.tugas ? String(k.tugas) : '', tahap: k.tahap ? String(k.tahap) : '',
           progres: isFinite(p) ? Math.max(0, Math.min(100, Math.round(p))) : null,
-          mulai: k.mulai || null, diperbarui: k.diperbarui || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || ''
+          mulai: k.mulai || null, diperbarui: k.diperbarui || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || '', statusAneh: !!k.status && !K_STATUS[k.status]
         };
       })
     };
@@ -1886,7 +1892,7 @@
     L.persons.forEach(function (pp) {
       var k = state.kantor.data.karyawan[pp.i], hb = KO.hitBox(pp), s = K_STATUS[k.status];
       h += '<button type="button" class="office-hit" data-act="kantor-detail" data-k="' + pp.i + '" style="left:' + pct(hb.x, KO.W) + ';top:' + pct(hb.y, KO.H) +
-        ';width:' + pct(hb.w, KO.W) + ';height:' + pct(hb.h, KO.H) + '" aria-label="' + esc(k.peran + ': ' + s.label + (k.tugas ? ', ' + k.tugas : '')) + '"></button>';
+        ';width:' + pct(hb.w, KO.W) + ';height:' + pct(hb.h, KO.H) + '" aria-label="' + esc(k.peran + ': ' + (k.statusAneh ? 'status tak dikenal ' + k.statusAsli : s.label) + (k.tugas ? ', ' + k.tugas : '')) + '"></button>';
       if (pp.where === 'pantry') h += '<span class="desk-tag is-pantry" style="left:' + pct(pp.x, KO.W) + ';top:' + pct(pp.y + 15, KO.H) + '"><i class="dot dot-' + s.dot + '"></i>' + esc(pp.label) + '</span>';
     });
     return h + '</div></div>';
@@ -1916,6 +1922,17 @@
     if (p == null) return '';
     return '<div class="kbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + p + '" aria-label="Progres"><i style="width:' + p + '%"></i></div>';
   }
+  /* status tak dikenal: tampilkan teks aslinya; bar progres hanya bila bermakna */
+  function statusBadge(k) {
+    var s = K_STATUS[k.status];
+    if (k.statusAneh) return badge('muted', 'Status tak dikenal: ' + k.statusAsli, 'alert');
+    return badge(s.badge, s.label, s.badge === 'muted' ? false : null);
+  }
+  function showProg(k) {
+    if (k.progres == null || k.status === 'istirahat') return false;
+    if (k.status === 'bekerja' && (k.progres >= 100 || /^(selesai|mulai)\b/i.test(k.tahap))) return false;
+    return true;
+  }
   function laporRowHtml(k) {
     var l = laporInfo(k);
     if (!l.iso) return '';
@@ -1941,14 +1958,21 @@
     if (dd && !isNaN(dd.getTime())) out += '<p class="muted small khealth-when">Dicek ' + esc(agoLabel(h.diperbarui)) + '</p>';
     return out + '</section>';
   }
+  function seatNote(i) {
+    var pp = (state.kantor.data && window.KantorOffice.layout(officePeople()).persons || []).filter(function (x) { return x.i === i; })[0];
+    if (!pp || !pp.note) return '';
+    return pp.note === 'tanpa-meja' ? 'Tanpa meja (semua meja penuh)' : 'Tanpa meja sendiri · duduk di meja ' + esc(pp.label);
+  }
   function kantorListHtml() {
     var d = state.kantor.data, h = '<ul class="klist">';
     d.karyawan.forEach(function (k, i) {
       var s = K_STATUS[k.status];
       h += '<li><button type="button" class="krow" data-act="kantor-detail" data-k="' + i + '">' +
-        '<span class="krow-top"><strong>' + esc(k.peran) + '</strong>' + badge(s.badge, s.label, s.badge === 'muted' ? false : null) + '</span>' +
+        '<span class="krow-top"><strong>' + esc(k.peran) + '</strong>' + statusBadge(k) + '</span>' +
         (k.tugas ? '<span class="krow-task">' + esc(k.tugas) + '</span>' : '<span class="krow-task muted">Tidak ada tugas</span>') +
-        (k.progres != null && k.status !== 'istirahat' ? '<span class="krow-prog">' + progressHtml(k.progres) + '<span class="muted small">' + k.progres + '%' + (k.tahap ? ' · ' + esc(k.tahap) : '') + '</span></span>' : '') +
+        (showProg(k) ? '<span class="krow-prog">' + progressHtml(k.progres) + '<span class="muted small">' + k.progres + '%' + (k.tahap ? ' · ' + esc(k.tahap) : '') + '</span></span>' :
+          (k.tahap && k.status !== 'istirahat' ? '<span class="krow-prog muted small">Tahap: ' + esc(k.tahap) + '</span>' : '')) +
+        (seatNote(i) ? '<span class="krow-seat small muted">' + seatNote(i) + '</span>' : '') +
         laporRowHtml(k) + icon('chevronRight', 'chev') + '</button></li>';
     });
     var hadir = d.karyawan.map(function (k) { var x = window.KantorOffice.deskFor(k); return x && x.key; });
@@ -2116,7 +2140,7 @@
     var s = K_STATUS[k.status];
     var mulai = k.mulai ? new Date(k.mulai) : null;
     var row = function (dt, dd) { return '<div class="kdl-row"><dt>' + dt + '</dt><dd>' + dd + '</dd></div>'; };
-    var body = '<div class="kd-status">' + badge(s.badge, s.label, s.badge === 'muted' ? false : null) + '</div>' +
+    var body = '<div class="kd-status">' + statusBadge(k) + '</div>' +
       '<p class="kd-note">' + esc({
         bekerja: 'Sedang mengerjakan tugas di bawah.',
         istirahat: 'Sedang tidak ada tugas. Manajer memberi tugas baru sesuai jadwal.',
@@ -2125,7 +2149,7 @@
       }[k.status]) + '</p><dl class="kdl">' +
       row('Tugas', k.tugas ? esc(k.tugas) : '<span class="muted">Tidak ada</span>') +
       row('Tahap', k.tahap ? esc(k.tahap) : '<span class="muted">—</span>') +
-      row('Progres', k.progres != null ? '<span class="kd-prog">' + progressHtml(k.progres) + '<b>' + k.progres + '%</b></span>' : '<span class="muted">—</span>') +
+      row('Progres', showProg(k) ? '<span class="kd-prog">' + progressHtml(k.progres) + '<b>' + k.progres + '%</b></span>' : '<span class="muted">—</span>') +
       row('Laporan', (function () { var l = laporInfo(k); return l.iso ? (l.macet ? badge('wait', 'Mungkin macet', 'alert') + ' ' : '') + esc(l.text) + (l.macet ? '<div class="muted small">Berstatus bekerja tapi tak ada laporan lebih dari 60 menit.</div>' : '') : '<span class="muted">—</span>'; })()) +
       row('Mulai', mulai && !isNaN(mulai.getTime()) ? esc(fmtWhen(mulai)) + ' <span class="muted">· ' + esc(agoLabel(k.mulai)) + '</span>' : '<span class="muted">—</span>') +
       row('Sesi', k.sesi ? '<code class="kd-sesi">' + esc(k.sesi) + '</code>' : '<span class="muted">—</span>') + '</dl>';

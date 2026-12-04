@@ -224,6 +224,36 @@ async function token(browser) {
   return errors.filter((e) => !/status of (404|409)/.test(e));
 }
 
+// Penempatan: Developer Studio di meja Desainer, status tak dikenal tampil apa adanya, dua entri satu meja, progres basi disembunyikan
+async function meja(browser) {
+  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+  const errors = [];
+  watch(page, errors);
+  await page.clock.setFixedTime(NOW);
+  const j = (peran, status, extra) => Object.assign({ id: peran.toLowerCase().replace(/\W+/g, '-'), peran, status, tugas: 't', diperbarui: '2026-12-03T09:50:00+07:00' }, extra || {});
+  const data = { diperbarui: '2026-12-03T09:52:00+07:00', karyawan: [
+    j('Developer Studio', 'bekerja', { tahap: 'selesai', progres: 100 }),
+    j('Desainer UI/UX', 'bekerja', { tahap: 'uji', progres: 50 }),
+    j('Auditor Gizmo', 'bekerja', { tahap: 'mulai', progres: 5 }),
+    j('Produser Video', 'sedang-ngopi', {}) ] };
+  await page.route('**/demo/kantor/status.json', (r) => r.fulfill({ status: 200, body: JSON.stringify(data) }));
+  await page.goto(BASE + '?demo=1#kantor');
+  await page.waitForSelector('#view-kantor .krow');
+  const rows = await page.$$eval('.krow', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
+  assert.ok(/Status tak dikenal: sedang-ngopi/.test(rows[3]), rows[3]);
+  assert.ok(!/100%/.test(rows[0]) && /Tahap: selesai/.test(rows[0]), rows[0]);
+  assert.ok(/50%/.test(rows[1]), rows[1]);
+  assert.ok(!/ 5%/.test(rows[2]) && /Tahap: mulai/.test(rows[2]), rows[2]);
+  // dua entri satu meja: keduanya di meja Desainer, tanpa label 'tanpa meja'
+  const desainer = await page.$$eval('.office-hit', (b) => b.map((x) => x.getAttribute('aria-label')));
+  assert.strictEqual(desainer.length, 4);
+  assert.ok(!/Tanpa meja/.test(rows[0]) && !/Tanpa meja/.test(rows[1]), 'Developer & Desainer sama-sama di meja Desainer');
+  // peran tanpa meja → meja terdekat yang muat, dengan keterangan
+  assert.ok(/Tanpa meja sendiri · duduk di meja/.test(rows[2]), rows[2]);
+  const pos = await page.evaluate(() => { const L = window.KantorOffice.layout(window.__studio.state.kantor.data.karyawan.map((k) => ({ id: k.id, peran: k.peran, status: k.status }))); return L.persons.map((p) => p.where + ':' + p.label); });
+  assert.deepStrictEqual(pos.filter((x) => x.startsWith('pantry')).length, 1, pos.join());
+  return errors;
+}
 // JSON rusak tidak boleh membuat tab Kantor macet di kerangka muat; kesehatan hilang -> panel tidak ada
 async function rusak(browser) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
@@ -249,6 +279,7 @@ async function rusak(browser) {
     const errs = []
       .concat(await demo(browser, 390, 844, true))
       .concat(await demo(browser, 360, 780, false))
+      .concat(await meja(browser))
       .concat(await rusak(browser))
       .concat(await token(browser));
     await browser.close();

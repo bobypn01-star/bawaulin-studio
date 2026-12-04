@@ -14,7 +14,7 @@
     { key: 'editor', label: 'Editor', full: 'Editor Revisi', re: /editor|revisi/i, cx: 133, y: 32 },
     { key: 'perencana', label: 'Perencana', full: 'Perencana Konten', re: /perencana|rencana|planner/i, cx: 27, y: 80 },
     { key: 'publisher', label: 'Publisher', full: 'Publisher Sosmed', re: /publisher|sosmed|posting/i, cx: 80, y: 80 },
-    { key: 'desainer', label: 'Desainer', full: 'Desainer UI/UX', re: /desain|ui\/?ux|designer/i, cx: 133, y: 80 }
+    { key: 'desainer', label: 'Desainer', full: 'Desainer UI/UX', re: /desain|ui\/?ux|designer|developer/i, cx: 133, y: 80 }
   ];
   /* Titik berdiri di pantry (baris bawah). Kelebihan orang menumpuk di baris kedua, digeser setengah. */
   var PANTRY = [{ x: 30, y: 132 }, { x: 80, y: 132 }, { x: 130, y: 132 },
@@ -252,19 +252,33 @@
       if (p.status !== 'istirahat' && list && list.length < 2) list.push(idx);
       else pantry.push(idx);
     });
+    // yang sedang aktif wajib punya tempat: peran tanpa meja / meja penuh → meja terdekat yang masih muat
+    var note = {};
+    pantry = pantry.filter(function (idx) {
+      if (people[idx].status === 'istirahat') return true;
+      var best = null;
+      DESKS.forEach(function (d) {
+        var n = (atDesk[d.key] || []).length;
+        if (n < 2 && (!best || n < best.n)) best = { d: d, n: n };
+      });
+      if (!best) { note[idx] = 'tanpa-meja'; return true; }
+      (atDesk[best.d.key] = atDesk[best.d.key] || []).push(idx);
+      note[idx] = 'meja-pinjam';
+      return false;
+    });
     var out = { desks: [], persons: [] };
     DESKS.forEach(function (d) {
       var idxs = atDesk[d.key] || [];
       var seats = idxs.length === 2 ? [d.cx - 7, d.cx + 7] : [d.cx];
       out.desks.push({ d: d, seats: seats, idxs: idxs });
       idxs.forEach(function (ix, k) {
-        out.persons.push({ i: ix, x: seats[k], y: d.y, where: 'desk', label: d.label, two: idxs.length === 2 });
+        out.persons.push({ i: ix, x: seats[k], y: d.y, where: 'desk', label: d.label, two: idxs.length === 2, note: note[ix] || '' });
       });
     });
     pantry.forEach(function (ix, k) {
       var s = PANTRY[k % PANTRY.length];
       var d = people[ix].desk ? DESKS.filter(function (x) { return x.key === people[ix].desk; })[0] : null;
-      out.persons.push({ i: ix, x: s.x, y: s.y - 14, where: 'pantry', label: d ? d.label : (people[ix].peran || 'Tamu').split(' ')[0] });
+      out.persons.push({ i: ix, x: s.x, y: s.y - 14, where: 'pantry', label: d ? d.label : (people[ix].peran || 'Tamu').split(' ')[0], note: note[ix] || '' });
       spots.push(s);
     });
     return out;

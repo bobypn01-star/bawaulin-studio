@@ -756,3 +756,13 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .alt-uji > summary:focus-visible { outline: 2px solid var(--orange); border-radius: 6px; }
 .alt-row .alt-desc { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .alt-uji > .alt-why { margin: 0 4px 8px; }
+
+/* Thumbnail contoh gaya pada kartu rekomendasi */
+.alt-item { position: relative; }
+.alt-thumb { position: absolute; left: 10px; top: 10px; z-index: 2; width: 72px; aspect-ratio: 4 / 5; padding: 0; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); cursor: zoom-in; }
+.alt-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.alt-thumb .ph { position: absolute; inset: 0; }
+.alt-item.has-thumb .alt-row { padding-left: 94px; min-height: 100px; }
+.alt-item.no-thumb .alt-thumb, .alt-item.no-thumb .alt-sample { display: none; }
+.alt-item.no-thumb .alt-row { padding-left: 10px; min-height: 48px; }
+.krow-seat { display: block; }

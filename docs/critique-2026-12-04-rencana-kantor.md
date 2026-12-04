@@ -31,3 +31,13 @@ kontras terendah 5.81:1, heading berurutan, 0 kontrol tanpa nama, fokus terlihat
 | F10 | P3 | Publisher "Gagal" merah vs INFO "dicoba ulang" kontradiktif | ⏳ Ditunda: perlu status baru di data |
 
 Ide ditunda: lencana "Disarankan" per jalur (butuh field data baru).
+
+## Tambahan (audit Manajer + permintaan pemilik)
+| ID | P | Temuan | Status |
+|---|---|---|---|
+| T1 | P2 | Regex meja desainer tak mengenali "Developer" → ke pantry walau hijau | ✅ `developer` ditambahkan (tidak bentrok dengan meja lain) |
+| T2 | P2 | Karyawan aktif tanpa meja diam-diam ke pantry | ✅ Duduk di meja terdekat yang muat; daftar menulis "Tanpa meja sendiri · duduk di meja X" (atau "Tanpa meja (semua meja penuh)" bila pantry) |
+| T3 | P2 | Status tak dikenal dipetakan diam-diam ke "istirahat" | ✅ Lencana "Status tak dikenal: <teks asli>" di daftar, detail, dan label adegan |
+| T4 | P3 | Bar 100% / tahap "selesai"/"mulai" saat bekerja | ✅ Bar disembunyikan, hanya "Tahap: …" |
+| T5 | P2 | Thumbnail contoh gaya di kartu rekomendasi | ✅ Thumbnail 72 px (tap = perbesar), keterangan "Contoh gaya — bukan video final", lazy-load (kelompok tertutup tak memuat), gagal dimuat → disembunyikan tanpa ruang kosong |
+Uji: `tests/kantor.cjs` (`meja`: Developer Studio, status tak dikenal, dua entri satu meja, progres basi) dan `tests/e2e.cjs` (thumbnail, zoom, gambar gagal). Demo #17: a1 berpreview, a4 berpreview rusak.

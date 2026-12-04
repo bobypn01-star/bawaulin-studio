@@ -391,7 +391,19 @@ async function demoTests(browser) {
   assert.deepStrictEqual(await page.$$eval('#planForm .alt-group > summary > span:first-child', (e) => e.map((x) => x.textContent)), ['Lemo-Opuscar', 'Remotion', 'HyperFrames']);
   assert.deepStrictEqual(await page.$$eval('#planForm .alt-group', (e) => e.map((x) => x.open)), [true, false, false]);
   assert.strictEqual(await page.locator('#planForm .alt-card').count(), 9);
-  assert.strictEqual(await page.locator('#planForm .alt-img').count(), 0, 'tanpa preview → tanpa gambar');
+  assert.strictEqual(await page.locator('#planForm .alt-thumb').count(), 2, 'hanya alternatif berpreview punya thumbnail');
+  assert.strictEqual(await page.locator('#planForm .alt-sample').count(), 2);
+  assert.ok(/Contoh gaya — bukan video final/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
+  await page.waitForSelector('#planForm .alt-item:has([data-alt="a1"]) .alt-thumb img');
+  await page.click('#planForm .alt-item:has([data-alt="a1"]) .alt-thumb');
+  await page.waitForSelector('#modal:not([hidden]) img');
+  await page.click('#modalClose');
+  // gambar gagal dimuat (a4, kelompok Remotion): thumbnail & keterangan disembunyikan tanpa ruang kosong
+  await page.click('#planForm .alt-group:nth-of-type(2) > summary');
+  await page.waitForSelector('#planForm .alt-item.no-thumb:has([data-alt="a4"])');
+  assert.strictEqual(await page.locator('#planForm .alt-item:has([data-alt="a4"]) .alt-thumb').isVisible(), false);
+  assert.strictEqual(await page.locator('#planForm .alt-item:has([data-alt="a4"]) .alt-sample').isVisible(), false);
+  await page.click('#planForm .alt-group:nth-of-type(2) > summary');
   assert.ok(/Gaya: Impasto Oil Painting/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
   await page.click('.alt-item:has([data-alt="a1"]) .alt-uji > summary');
   assert.ok(/Suara: Gadis/.test(await page.locator('.alt-item:has([data-alt="a1"]) .alt-uji').textContent()));
@@ -427,7 +439,7 @@ async function demoTests(browser) {
   assert.strictEqual(await psub.isDisabled(), true);
   assert.ok(/Pilih satu konsep/.test(await page.locator('#planHint').textContent()));
   assert.strictEqual(await page.locator('#planErr').textContent(), '', 'tidak ada galat sebelum mencoba kirim');
-  await page.waitForSelector('#planForm .alt-card[data-alt="a1"] .alt-img img');
+  await page.waitForSelector('#planForm .alt-item:has([data-alt="a1"]) .alt-thumb img');
   await page.click('#planForm .alt-card[data-alt="a3"]');
   assert.strictEqual(await psub.isDisabled(), false);
   assert.strictEqual((await psub.textContent()).trim(), 'Pakai Pilihan 3');
