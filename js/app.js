@@ -1212,6 +1212,41 @@
       (a.konsep ? '<span class="alt-desc">' + esc(a.konsep) + '</span>' : '') + '</span>' +
       '<span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>';
   }
+  /* Rekomendasi konsep dikelompokkan per jalur: "Lemo-Opuscar · gaya" → kelompok Lemo-Opuscar, gaya "gaya" */
+  var ALT_GROUPS = ['Lemo-Opuscar', 'Remotion', 'HyperFrames'];
+  function altSplit(a) {
+    var j = String(a.jalur || '').trim();
+    for (var g = 0; g < ALT_GROUPS.length; g++) {
+      var n = ALT_GROUPS[g];
+      if (j.toLowerCase().indexOf(n.toLowerCase()) === 0) return { group: n, gaya: j.slice(n.length).replace(/^\s*[·\-–:]\s*/, '') };
+    }
+    return { group: 'Lainnya', gaya: j };
+  }
+  function altItemHtml(e, a, i) {
+    var sp = altSplit(a), rows = Array.isArray(a.uji_ringkas) ? a.uji_ringkas : [];
+    var prev = a.preview ? MD.resolveRepoPath('produksi', a.preview) : '';
+    return '<div class="alt-item"><label class="alt-card alt-row" data-alt="' + esc(a.id) + '"><input type="radio" name="alt" value="' + esc(a.id) + '" aria-label="Pilihan ' + (i + 1) + ': ' + esc(a.judul || a.id) + '">' +
+      (prev ? '<span class="alt-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '"><span class="ph skel-bg" aria-hidden="true"></span></span>' : '') +
+      '<span class="alt-body"><span class="alt-id">Pilihan ' + (i + 1) + (sp.gaya ? ' · Gaya: ' + esc(sp.gaya) : '') + '</span><b>' + esc(a.judul || a.id) + '</b>' +
+      (a.konsep ? '<span class="alt-desc">' + esc(a.konsep) + '</span>' : '') +
+      (a.alasan_gaya ? '<span class="alt-why small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</span>' : '') +
+      (a.suara ? '<span class="alt-why small muted">Suara: ' + esc(a.suara) + '</span>' : '') + '</span>' +
+      '<span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>' +
+      (rows.length ? '<details class="alt-uji"><summary>Uji ringkas (' + rows.length + ' adegan)</summary>' + scenesHtml(rows) + '</details>' : '') + '</div>';
+  }
+  function altGroupsHtml(e, alts, checkedId) {
+    var groups = {}, order = ALT_GROUPS.concat(['Lainnya']);
+    alts.forEach(function (a, i) { var g = altSplit(a).group; (groups[g] = groups[g] || []).push({ a: a, i: i }); });
+    var first = true, h = '';
+    order.forEach(function (g) {
+      if (!groups[g]) return;
+      var open = first || groups[g].some(function (x) { return x.a.id === checkedId; });
+      first = false;
+      h += '<details class="alt-group"' + (open ? ' open' : '') + '><summary><span>' + esc(g) + '</span><span class="muted small">' + groups[g].length + ' konsep</span>' + icon('chevronRight', 'chev') + '</summary>' +
+        '<div class="alt-list">' + groups[g].map(function (x) { return altItemHtml(e, x.a, x.i); }).join('') + '</div></details>';
+    });
+    return h;
+  }
   function altDetailHtml(e, a) {
     if (!a) return '';
     var rows = Array.isArray(a.uji_ringkas) ? a.uji_ringkas : [];
@@ -1236,11 +1271,10 @@
     var e = findPlan(state.plan.list, no);
     if (!e) return;
     var alts = planAlts(e);
-    var body = '<p class="sheet-sub">' + esc(e.judul || '') + ' · ' + esc(sessionLabel(e.sesi)) + '<br>Idenya tetap; pilih cara penyajian lain' + (alts.length ? ' dari ' + alts.length + ' konsep berikut.' : '.') + '</p>';
+    var body = '<p class="sheet-sub">' + esc(e.judul || '') + ' · ' + esc(sessionLabel(e.sesi)) + '<br>Idenya tetap; pilih cara penyajian lain' + (alts.length ? ' dari ' + alts.length + ' rekomendasi konsep berikut.' : '.') + '</p>';
     if (alts.length) {
       body += '<fieldset class="field"><legend class="sr-only">Konsep pengganti</legend>' +
-        '<div class="alt-gallery">' + alts.map(function (a, i) { return altCardHtml(e, a, i); }).join('') + '</div>' +
-        '<div class="alt-detail" id="altDetail" aria-live="polite" hidden></div>' +
+        '<div class="alt-groups">' + altGroupsHtml(e, alts, e.status === 'ditolak' && e.pilihan_pemilik === 'ganti_konsep' ? e.alternatif_dipilih : '') + '</div>' +
         '<label class="radio-row alt-none"><input type="radio" name="alt" value="none"><span><b>Tidak ada yang cocok</b><span class="muted small">Tulis konsep yang kamu mau di catatan.</span></span></label></fieldset>';
     }
     body += '<div class="field"><label for="planNote" class="field-label">Catatan untuk sesi produksi <span class="req" id="planNoteReq" hidden>wajib</span></label>' +

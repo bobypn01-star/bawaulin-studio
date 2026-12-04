@@ -385,6 +385,25 @@ async function demoTests(browser) {
   await page.waitForSelector('#modal:not([hidden]) img');
   await page.click('#modalClose');
   // setujui #17 + urungkan
+  // #17: 9 alternatif teks, dikelompokkan per jalur; kelompok pertama terbuka, sisanya terlipat
+  await page.click('.plan[data-plan="17"] [data-act="plan-alt"]');
+  await page.waitForSelector('#planForm[data-mode="ganti_konsep"]');
+  assert.deepStrictEqual(await page.$$eval('#planForm .alt-group > summary > span:first-child', (e) => e.map((x) => x.textContent)), ['Lemo-Opuscar', 'Remotion', 'HyperFrames']);
+  assert.deepStrictEqual(await page.$$eval('#planForm .alt-group', (e) => e.map((x) => x.open)), [true, false, false]);
+  assert.strictEqual(await page.locator('#planForm .alt-card').count(), 9);
+  assert.strictEqual(await page.locator('#planForm .alt-img').count(), 0, 'tanpa preview → tanpa gambar');
+  assert.ok(/Gaya: Impasto Oil Painting/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
+  assert.ok(/Suara: Gadis/.test(await page.locator('.alt-card[data-alt="a1"]').textContent()));
+  const small = await page.$$eval('#planForm .alt-group > summary, #planForm .alt-card', (b) => b.filter((x) => x.getBoundingClientRect().height > 0 && x.getBoundingClientRect().height < 43.5).length);
+  assert.strictEqual(small, 0, 'target sentuh >= 44 px');
+  await page.click('#planForm .alt-group:nth-of-type(3) > summary');
+  await page.click('#planForm .alt-card[data-alt="a8"]');
+  assert.strictEqual((await page.locator('#planSubmit').textContent()).trim(), 'Pakai Pilihan 8');
+  await page.click('.alt-item:has([data-alt="a8"]) .alt-uji > summary');
+  assert.ok(/Layar QRIS/.test(await page.locator('.alt-item:has([data-alt="a8"]) .alt-uji').textContent()));
+  await shot(page, 'rencana-kelompok.png');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('#sheet', { state: 'hidden' });
   await page.click('.plan[data-plan="17"] [data-act="plan-approve"]');
   await page.waitForSelector('.plan[data-plan="17"] [data-act="plan-undo"]');
   let plan = JSON.parse(await fileText(page, 'produksi/rencana.json'));
@@ -411,15 +430,10 @@ async function demoTests(browser) {
   await page.click('#planForm .alt-card[data-alt="a3"]');
   assert.strictEqual(await psub.isDisabled(), false);
   assert.strictEqual((await psub.textContent()).trim(), 'Pakai Pilihan 3');
-  await page.waitForSelector('#altDetail:not([hidden]) .alt-zoom img');
-  const det = await page.locator('#altDetail').textContent();
-  assert.ok(/Kalender jatuh tempo/.test(det) && /kinetik tipografi/.test(det), det);
-  await page.$eval('.sheet-body', (b) => { b.scrollTop = document.querySelector('#altDetail').offsetTop - 260; });
-  await page.waitForTimeout(300);
+  const det = await page.locator('#planForm .alt-card[data-alt="a3"]').textContent();
+  assert.ok(/Kalender jatuh tempo/.test(det) && /Kenapa gaya ini/.test(det), det);
+  assert.strictEqual(await page.locator('#planForm details.alt-group').count(), 1, 'rencana lama: jalur campuran → satu kelompok Lainnya');
   await shot(page, 'rencana-alternatif.png');
-  await page.click('#altDetail .alt-zoom');
-  await page.waitForSelector('#modal:not([hidden]) img');
-  await page.click('#modalClose');
   await psub.click();
   await page.waitForSelector('#sheet', { state: 'hidden' });
   // kartu menampilkan konsep yang akan diproduksi (F1); konsep awal dilipat

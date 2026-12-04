@@ -117,3 +117,9 @@ Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila 
 - Bug: JSON rusak di status/perintah melempar galat di handler sukses `.then(ok, err)` sehingga tab Kantor macet di kerangka muat selamanya
   (`loading` tak pernah di-reset) → diganti `.then(ok).catch(err)`; diuji di `tests/kantor.cjs` (`rusak`).
 - sw `studio-v14`. Demo: `status.json` dengan `diperbarui` per entri, `kesehatan.json` contoh.
+
+### Tahap 5 (2026-12-04): Rekomendasi konsep per jalur
+- "Ganti konsep" mengelompokkan alternatif per jalur (Lemo-Opuscar, Remotion, HyperFrames, lalu Lainnya; kelompok kosong disembunyikan). Kelompok bisa dilipat (`<details>`), yang pertama (atau yang berisi pilihan tersimpan) terbuka.
+- Kartu: judul, "Gaya:" (teks jalur setelah " · "), konsep, alasan gaya, suara, uji ringkas (dibuka/ditutup), gambar hanya bila ada preview. Rencana lama (3–5 alternatif, jalur campuran, preview gambar) tetap tampil di kelompok "Lainnya". Panel detail + zoom gambar diganti isi kartu langsung.
+- Pilihan tetap satu radio + "Tidak ada yang cocok" + catatan; format data tidak berubah (`alternatif_dipilih` = id, `pilihan_pemilik` "ganti_konsep"). Target sentuh ≥ 44 px (diuji); pilihan ditandai centang + teks, bukan warna saja.
+- Demo: rencana #17 punya 9 alternatif teks (3 per jalur); #18 tetap format lama. Uji di `tests/e2e.cjs`.

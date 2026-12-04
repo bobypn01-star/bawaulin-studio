@@ -736,3 +736,21 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .cmd-reply-who { display: flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--text-3); margin-bottom: 4px; }
 .cmd-reply p { font-size: 15px; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; }
 .cmd-none { padding: 0 2px; }
+
+/* Rekomendasi konsep: kelompok per jalur (lipat), kartu satu kolom */
+.alt-groups { display: flex; flex-direction: column; gap: 10px; margin-bottom: 10px; }
+.alt-group { border: 1px solid var(--line); border-radius: var(--r); background: var(--surface); }
+.alt-group > summary { display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 8px 40px 8px 14px; cursor: pointer; list-style: none; position: relative; font-weight: 700; font-size: 16px; }
+.alt-group > summary::-webkit-details-marker { display: none; }
+.alt-group > summary > span:first-child { flex: 1; }
+.alt-group > summary .chev { position: absolute; right: 12px; transition: transform .15s; }
+.alt-group[open] > summary .chev { transform: rotate(90deg); }
+.alt-group > summary:focus-visible { outline: 2px solid var(--orange); outline-offset: -2px; border-radius: var(--r); }
+.alt-list { display: flex; flex-direction: column; gap: 10px; padding: 0 10px 10px; }
+.alt-row { flex-direction: row; align-items: flex-start; gap: 10px; min-height: 48px; padding: 10px 44px 10px 10px; }
+.alt-row .alt-img { flex: 0 0 72px; width: 72px; aspect-ratio: 9 / 16; border-radius: 8px; }
+.alt-row .alt-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.alt-row .alt-check { position: absolute; top: 10px; right: 10px; }
+.alt-uji { margin-top: 6px; }
+.alt-uji > summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; font-size: 14px; font-weight: 600; color: var(--text-2); padding: 0 4px; }
+.alt-uji > summary:focus-visible { outline: 2px solid var(--orange); border-radius: 6px; }

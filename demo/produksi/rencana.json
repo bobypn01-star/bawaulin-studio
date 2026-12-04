@@ -35,98 +35,210 @@
     "alternatif": [
       {
         "id": "a1",
-        "judul": "Kasir bingung, kamu santai",
-        "konsep": "Sudut pandang kasir yang heran rombongan bayar cepat lewat QRIS.",
-        "jalur": "layar ponsel",
-        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "judul": "Konsep 1: Impasto Oil Painting",
+        "konsep": "Penyajian \"Impasto Oil Painting\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Lemo-Opuscar · Impasto Oil Painting",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
         "suara": "Gadis (wanita)",
         "uji_ringkas": [
           {
-            "narasi": "Pembuka: kasir bingung, kamu santai.",
-            "layar": "Adegan pembuka layar ponsel"
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Impasto Oil Painting)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
           },
           {
             "narasi": "Coba di bawaulin.cash",
             "layar": "Logo + URL"
           }
         ],
-        "preview": "rencana/17-bayar-patungan-qris-a1.jpg"
+        "preview": ""
       },
       {
         "id": "a2",
-        "judul": "Stopwatch patungan",
-        "konsep": "Hitung mundur 10 detik: semua lunas sebelum waktu habis.",
-        "jalur": "kinetik tipografi",
-        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
-        "suara": "Ardi (pria)",
+        "judul": "Konsep 2: Watercolor Brush",
+        "konsep": "Penyajian \"Watercolor Brush\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Lemo-Opuscar · Watercolor Brush",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
         "uji_ringkas": [
           {
-            "narasi": "Pembuka: stopwatch patungan.",
-            "layar": "Adegan pembuka kinetik tipografi"
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Watercolor Brush)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
           },
           {
             "narasi": "Coba di bawaulin.cash",
             "layar": "Logo + URL"
           }
         ],
-        "preview": "rencana/17-bayar-patungan-qris-a2.jpg"
+        "preview": ""
       },
       {
         "id": "a3",
-        "judul": "Struk sepanjang meja",
-        "konsep": "Struk super panjang digulung, lalu satu ketukan membagi rata.",
-        "jalur": "foto + teks besar",
-        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "judul": "Konsep 3: Ukiyo-e",
+        "konsep": "Penyajian \"Ukiyo-e\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Lemo-Opuscar · Ukiyo-e",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
         "suara": "Gadis (wanita)",
         "uji_ringkas": [
           {
-            "narasi": "Pembuka: struk sepanjang meja.",
-            "layar": "Adegan pembuka foto + teks besar"
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Ukiyo-e)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
           },
           {
             "narasi": "Coba di bawaulin.cash",
             "layar": "Logo + URL"
           }
         ],
-        "preview": "rencana/17-bayar-patungan-qris-a3.jpg"
+        "preview": ""
       },
       {
         "id": "a4",
-        "judul": "Sebelum vs sesudah",
-        "konsep": "Kiri: hitung manual ribet; kanan: bawaulin + QRIS beres.",
-        "jalur": "layar terbagi",
-        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
-        "suara": "Ardi (pria)",
-        "uji_ringkas": [
-          {
-            "narasi": "Pembuka: sebelum vs sesudah.",
-            "layar": "Adegan pembuka layar terbagi"
-          },
-          {
-            "narasi": "Coba di bawaulin.cash",
-            "layar": "Logo + URL"
-          }
-        ],
-        "preview": "rencana/17-bayar-patungan-qris-a4.jpg"
-      },
-      {
-        "id": "a5",
-        "judul": "Wawancara jalanan",
-        "konsep": "Tanya teman: \"Cara bayar patungan kalian gimana?\" lalu tunjukkan cara bawaulin.",
-        "jalur": "ilustrasi datar",
-        "alasan_gaya": "Variasi dari gaya video sebelumnya.",
+        "judul": "Konsep 4: Teks kinetik",
+        "konsep": "Penyajian \"Teks kinetik\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Remotion · Teks kinetik",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
         "suara": "Gadis (wanita)",
         "uji_ringkas": [
           {
-            "narasi": "Pembuka: wawancara jalanan.",
-            "layar": "Adegan pembuka ilustrasi datar"
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Teks kinetik)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
           },
           {
             "narasi": "Coba di bawaulin.cash",
             "layar": "Logo + URL"
           }
         ],
-        "preview": "rencana/17-bayar-patungan-qris-a5.jpg"
+        "preview": ""
+      },
+      {
+        "id": "a5",
+        "judul": "Konsep 5: Layar ponsel animasi",
+        "konsep": "Penyajian \"Layar ponsel animasi\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Remotion · Layar ponsel animasi",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Layar ponsel animasi)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": ""
+      },
+      {
+        "id": "a6",
+        "judul": "Konsep 6: Infografis bergerak",
+        "konsep": "Penyajian \"Infografis bergerak\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "Remotion · Infografis bergerak",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Infografis bergerak)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": ""
+      },
+      {
+        "id": "a7",
+        "judul": "Konsep 7: Kolase tipografi",
+        "konsep": "Penyajian \"Kolase tipografi\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "HyperFrames · Kolase tipografi",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Kolase tipografi)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": ""
+      },
+      {
+        "id": "a8",
+        "judul": "Konsep 8: Transisi geometris",
+        "konsep": "Penyajian \"Transisi geometris\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "HyperFrames · Transisi geometris",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Transisi geometris)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": ""
+      },
+      {
+        "id": "a9",
+        "judul": "Konsep 9: Potongan cepat ala zine",
+        "konsep": "Penyajian \"Potongan cepat ala zine\" untuk cerita bayar patungan lewat QRIS, ditutup ajakan mencoba bawaulin.cash.",
+        "jalur": "HyperFrames · Potongan cepat ala zine",
+        "alasan_gaya": "Memberi variasi dari video sebelumnya dan jelas dipahami tanpa suara.",
+        "suara": "Gadis (wanita)",
+        "uji_ringkas": [
+          {
+            "narasi": "Makan bareng beres, tagihannya gimana?",
+            "layar": "Adegan pembuka (Potongan cepat ala zine)"
+          },
+          {
+            "narasi": "Scan QRIS, langsung lunas.",
+            "layar": "Layar QRIS"
+          },
+          {
+            "narasi": "Coba di bawaulin.cash",
+            "layar": "Logo + URL"
+          }
+        ],
+        "preview": ""
       }
     ],
     "alternatif_dipilih": null
