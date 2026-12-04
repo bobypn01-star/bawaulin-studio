@@ -771,9 +771,30 @@
       throw new ApiError(0, 'Draf TikTok #' + no + ' tidak ada lagi (mungkin sudah ditandai tayang). Muat ulang.');
     }, 'Studio: TikTok tayang #' + no).then(function () {
       toast('TikTok #' + no + ' ditandai tayang.' + (DEMO ? ' (demo)' : ''), 'ok');
+      return publisherSesuaikan().catch(function () { /* status kantor menyusul di jadwal berikutnya */ });
     }, function (e) {
       toast('Belum tersimpan: ' + (e && e.message ? e.message : e), 'err');
     }).then(function () { delete state.busy['tt' + no]; render(); });
+  }
+
+  /* Setelah CEO menandai TikTok tayang: Publisher tidak lagi "Menunggu kamu" bila draf TikTok habis.
+     Langsung tulis kantor/status.json lalu muat ulang Kantor, supaya tidak menunggu jadwal posting/penjaga. */
+  function publisherSesuaikan() {
+    var sisa = state.tt.list.filter(function (x) { return x.status === 'draf'; }).map(function (x) { return '#' + x.nomor; });
+    return mutateFile(CFG.kantorStatus, function (text) {
+      if (text == null) return { found: true, text: null };
+      var d; try { d = JSON.parse(text); } catch (er) { return { found: true, text: text }; }
+      var ubah = false;
+      (d.karyawan || []).forEach(function (k) {
+        if (!/publisher/i.test(String(k.peran || '') + ' ' + String(k.id || '')) || k.status !== 'menunggu-ceo') return;
+        if (sisa.length) { k.tahap = 'Posting draf TikTok ' + sisa.join(', ') + ' di aplikasi TikTok'; }
+        else { k.status = 'istirahat'; k.tahap = 'Siaga: jadwal posting 11.22 & 19.22 WIB'; k.progres = 100; }
+        k.diperbarui = MD.isoWib(now()); ubah = true;
+      });
+      if (!ubah) return { found: true, text: text };
+      d.diperbarui = MD.isoWib(now());
+      return { found: true, text: JSON.stringify(d, null, 1) + '\n' };
+    }, 'Studio: Publisher siaga setelah TikTok tayang').then(function () { return loadKantor(); });
   }
 
   function avatarHtml(c) {

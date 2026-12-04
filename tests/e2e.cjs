@@ -278,13 +278,22 @@ async function demoTests(browser) {
   await dr.locator('[data-act="tt-copy"]').click();
   await page.waitForFunction(() => /Caption #9 tersalin/.test(document.querySelector('#toast').textContent));
   assert.ok(/Makan bareng, tagihan dibagi rata/.test(await page.evaluate(() => navigator.clipboard.readText())));
+  // Publisher "Menunggu kamu" harus ikut selesai saat CEO menandai TikTok tayang
+  await page.evaluate(() => { const fs = window.__studio.state.src.files; fs['kantor/status.json'] = { sha: 'ks1', text: JSON.stringify({ diperbarui: '2026-12-03T09:00:00+07:00', karyawan: [{ id: 'publisher-lama', peran: 'Publisher Sosmed', sesi: 's', tugas: 'Posting', tahap: 'Posting draf TikTok', progres: 0, mulai: '2026-12-03T09:00:00+07:00', status: 'menunggu-ceo' }] }) }; });
   await dr.locator('[data-act="tt-posted"]').click();
   await dr.locator('[data-act="tt-posted"]').click();
   await page.waitForSelector('.tt-box.is-draf[data-no="9"]', { state: 'detached' });
+  await page.waitForFunction(() => /siaga|Posting draf TikTok #/i.test(window.__studio.state.src.files['kantor/status.json'].text) && JSON.parse(window.__studio.state.src.files['kantor/status.json'].text).karyawan[0].diperbarui);
+  {
+    const pub = JSON.parse(await fileText(page, 'kantor/status.json')).karyawan[0];
+    const sisaDraf = JSON.parse(await fileText(page, 'produksi/tiktok-antrean.json')).filter((e) => e.status === 'draf').length;
+    if (sisaDraf) assert.ok(/Posting draf TikTok #/.test(pub.tahap) && pub.status === 'menunggu-ceo', 'publisher: sisa draf disebut');
+    else assert.strictEqual(pub.status, 'istirahat', 'publisher kembali siaga');
+  }
   const e9 = JSON.parse(await fileText(page, 'produksi/tiktok-antrean.json')).find((e) => e.nomor === 9 && e.publish_id === 'v_inbox_demo_0009');
   assert.strictEqual(e9.status, 'tayang');
   assert.strictEqual(e9.selesai, '2026-12-03T10:00:00+07:00');
-  assert.strictEqual(await lastCommit(page), 'Studio: TikTok tayang #9');
+  assert.ok(['Studio: TikTok tayang #9', 'Studio: Publisher siaga setelah TikTok tayang'].includes(await lastCommit(page)));
   await toastGone(page);
   await page.locator('.item.posted').first().scrollIntoViewIfNeeded();
   await shot(page, 'jadwal-tayang.png');
