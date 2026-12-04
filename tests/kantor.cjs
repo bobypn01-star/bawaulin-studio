@@ -224,7 +224,7 @@ async function token(browser) {
   return errors.filter((e) => !/status of (404|409)/.test(e));
 }
 
-// Penempatan: Developer Studio di meja Desainer, status tak dikenal tampil apa adanya, dua entri satu meja, progres basi disembunyikan
+// Penempatan: Developer Studio di meja Developer, status tak dikenal tampil apa adanya, dua entri satu meja, progres basi disembunyikan
 async function meja(browser) {
   const page = await (await browser.newContext({ viewport: { width: 390, height: 844 } })).newPage();
   const errors = [];
@@ -242,12 +242,13 @@ async function meja(browser) {
   const rows = await page.$$eval('.krow', (e) => e.map((x) => x.textContent.replace(/\s+/g, ' ')));
   assert.ok(/Status tak dikenal: sedang-ngopi/.test(rows[3]), rows[3]);
   assert.ok(!/100%/.test(rows[0]) && /Tahap: selesai/.test(rows[0]), rows[0]);
-  assert.ok(/50%/.test(rows[1]), rows[1]);
+  assert.ok(/50%/.test(rows[1]) && /Developer Studio/.test(rows[1]) && !/Desainer/.test(rows[1]), rows[1]);
+  assert.deepStrictEqual(await page.evaluate(() => { const L = window.KantorOffice.layout(window.__studio.state.kantor.data.karyawan.map((k) => ({ id: k.id, peran: k.peran, status: k.status }))); return L.persons.filter((p) => p.where === 'desk' && p.label === 'Developer').length; }), 2, 'dua peran di meja berlabel Developer');
   assert.ok(!/ 5%/.test(rows[2]) && /Tahap: mulai/.test(rows[2]), rows[2]);
-  // dua entri satu meja: keduanya di meja Desainer, tanpa label 'tanpa meja'
+  // dua entri satu meja: keduanya di meja Developer, tanpa label 'tanpa meja'
   const desainer = await page.$$eval('.office-hit', (b) => b.map((x) => x.getAttribute('aria-label')));
   assert.strictEqual(desainer.length, 4);
-  assert.ok(!/Tanpa meja/.test(rows[0]) && !/Tanpa meja/.test(rows[1]), 'Developer & Desainer sama-sama di meja Desainer');
+  assert.ok(!/Tanpa meja/.test(rows[0]) && !/Tanpa meja/.test(rows[1]), 'Developer Studio & Desainer UI/UX lama sama-sama di meja Developer');
   // peran tanpa meja → meja terdekat yang muat, dengan keterangan
   assert.ok(/Tanpa meja sendiri · duduk di meja/.test(rows[2]), rows[2]);
   const pos = await page.evaluate(() => { const L = window.KantorOffice.layout(window.__studio.state.kantor.data.karyawan.map((k) => ({ id: k.id, peran: k.peran, status: k.status }))); return L.persons.map((p) => p.where + ':' + p.label); });

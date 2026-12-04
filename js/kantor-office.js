@@ -14,7 +14,7 @@
     { key: 'editor', label: 'Editor', full: 'Editor Revisi', re: /editor|revisi/i, cx: 133, y: 32 },
     { key: 'perencana', label: 'Perencana', full: 'Perencana Konten', re: /perencana|rencana|planner/i, cx: 27, y: 80 },
     { key: 'publisher', label: 'Publisher', full: 'Publisher Sosmed', re: /publisher|sosmed|posting/i, cx: 80, y: 80 },
-    { key: 'desainer', label: 'Desainer', full: 'Desainer UI/UX', re: /desain|ui\/?ux|designer|developer/i, cx: 133, y: 80 }
+    { key: 'desainer', label: 'Developer', full: 'Developer Studio', re: /developer|desain|ui\/?ux|designer/i, cx: 133, y: 80 }
   ];
   /* Titik berdiri di pantry (baris bawah). Kelebihan orang menumpuk di baris kedua, digeser setengah. */
   var PANTRY = [{ x: 30, y: 132 }, { x: 80, y: 132 }, { x: 130, y: 132 },

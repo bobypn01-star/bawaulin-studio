@@ -1,6 +1,6 @@
 /* Service worker Studio bawaulin: HANYA meng-cache cangkang aplikasi.
    Respons API GitHub, video, poster, dan data demo tidak pernah di-cache. */
-const VERSION = 'studio-v15';
+const VERSION = 'studio-v16';
 const SHELL = [
   './',
   './index.html',

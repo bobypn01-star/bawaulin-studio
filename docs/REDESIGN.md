@@ -128,3 +128,4 @@ Tidak ada pekerjaan wajib yang tersisa. Satu hal bisa diverifikasi pemilik bila 
 Skor penilai independen sebelum: 27/40; perbaikan: kartu konsep diringkas (detail dilipat), label "Pilih konsep lain (N)", kesehatan bermasalah tampil di atas adegan Kantor.
 Skor sesudah tidak dinilai ulang independen. Detail, temuan, dan yang ditunda: `docs/critique-2026-12-04-rencana-kantor.md`.
 - Tambahan: meja Developer/tanpa meja, status tak dikenal, progres basi, thumbnail contoh gaya (lihat docs/critique-2026-12-04-rencana-kantor.md).
+- Peran Desainer UI/UX → satu nama Developer Studio (meja berlabel Developer; data lama tampil sebagai Developer Studio). sw studio-v16.

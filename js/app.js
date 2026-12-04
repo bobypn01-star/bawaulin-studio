@@ -1774,6 +1774,8 @@
   var CMD_MAX = 1000;
   var CMD_DRAFT_KEY = 'studio-bawaulin-perintah-draf';
 
+  /* peran lama "Desainer UI/UX" kini satu nama: Developer Studio */
+  function peranNama(p) { p = String(p); return /^\s*desainer(\s*ui\s*\/?\s*ux)?\s*$/i.test(p) ? 'Developer Studio' : p; }
   function parseKantorStatus(text) {
     var t = String(text || '').trim();
     if (!t) return { diperbarui: null, karyawan: [] };
@@ -1785,7 +1787,7 @@
       karyawan: list.filter(function (k) { return k && typeof k === 'object'; }).map(function (k, i) {
         var p = Number(k.progres);
         return {
-          id: String(k.id || 'k' + i), peran: String(k.peran || k.id || 'Karyawan'), sesi: k.sesi ? String(k.sesi) : '',
+          id: String(k.id || 'k' + i), peran: peranNama(k.peran || k.id || 'Karyawan'), sesi: k.sesi ? String(k.sesi) : '',
           tugas: k.tugas ? String(k.tugas) : '', tahap: k.tahap ? String(k.tahap) : '',
           progres: isFinite(p) ? Math.max(0, Math.min(100, Math.round(p))) : null,
           mulai: k.mulai || null, diperbarui: k.diperbarui || null, status: K_STATUS[k.status] ? k.status : 'istirahat', statusAsli: k.status || '', statusAneh: !!k.status && !K_STATUS[k.status]

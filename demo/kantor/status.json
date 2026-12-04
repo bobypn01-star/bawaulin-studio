@@ -4,5 +4,5 @@
 {"id":"editor-revisi","peran":"Editor Revisi","sesi":"session_01DemoEditor00000000000","tugas":"Revisi #14 Catat utang trip","tahap":"menunggu catatan revisi yang jelas","progres":30,"mulai":"2026-12-03T08:07:00+07:00","diperbarui":"2026-12-03T08:40:00+07:00","status":"menunggu-ceo"},
 {"id":"perencana-konten","peran":"Perencana Konten","sesi":"session_01DemoPerencana000000000","tugas":"Rencana sesi Jumat 01.05","tahap":"selesai","progres":100,"mulai":"2026-12-03T07:30:00+07:00","diperbarui":"2026-12-03T08:10:00+07:00","status":"istirahat"},
 {"id":"publisher-sosmed","peran":"Publisher Sosmed","sesi":"session_01DemoPublisher00000000","tugas":"Draf TikTok #12","tahap":"unggah ke draf TikTok","progres":40,"mulai":"2026-12-03T09:40:00+07:00","diperbarui":"2026-12-03T09:48:00+07:00","status":"gagal"},
-{"id":"desainer-uiux","peran":"Desainer UI/UX","sesi":"session_01DemoDesainer000000000","tugas":"Tab Kantor di Studio","tahap":"uji di HP","progres":85,"mulai":"2026-12-03T08:30:00+07:00","diperbarui":"2026-12-03T08:20:00+07:00","status":"bekerja"}
+{"id":"developer-studio","peran":"Developer Studio","sesi":"session_01DemoDeveloper0000000","tugas":"Tab Kantor di Studio","tahap":"uji di HP","progres":85,"mulai":"2026-12-03T08:30:00+07:00","diperbarui":"2026-12-03T08:20:00+07:00","status":"bekerja"}
 ]}
