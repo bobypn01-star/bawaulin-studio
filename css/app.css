@@ -639,3 +639,14 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .post.is-tt .post-mark i { border-color: var(--tt); background: var(--tt-bg); }
 .plan-orig summary { font-size: 14px; }
 .plan-orig > p { color: var(--text-2); margin-bottom: 8px; }
+
+/* R2: kartu alternatif lebih pendek agar 5 konsep mudah dibandingkan */
+.alt-img { aspect-ratio: 16 / 10; }
+.alt-img img { object-position: center 45%; }
+/* R3: Sudah tayang ringkas */
+.posted-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.posted-head > div { min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.ig-link { color: var(--text-2); }
+#postedMore .list { margin-bottom: 12px; }
+.alt-img { overflow: hidden; }
+.alt-img img { position: absolute; inset: 0; }

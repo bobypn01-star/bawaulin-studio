@@ -68,10 +68,10 @@ async function demoTests(browser) {
   // Keputusan hari ini: 2 rencana (tenggat sesi Jumat 01.05) + 2 video (tenggat slot besok)
   const posts = await page.$$eval('.decide .post', (ps) => ps.map((p) => p.textContent.replace(/\s+/g, ' ').trim()));
   assert.strictEqual(posts.length, 5, posts.join('|'));
-  assert.ok(/TikTok #9/.test(posts[4]) && /Draf/.test(posts[4]), 'draf TikTok yang perlu diposting ikut di Keputusan: ' + posts[4]);
-  assert.ok(/Besok\s*·\s*25 jam lagi/.test(posts[2]), 'sisa waktu dalam jam < 48 jam: ' + posts[2]);
-  assert.ok(/Rencana #17/.test(posts[0]) && /01\.05/.test(posts[0]) && /15 jam lagi/.test(posts[0]), posts[0]);
-  assert.ok(/#15 Mulai trip pertama/.test(posts[2]) && /11\.22/.test(posts[2]) && /Besok/.test(posts[2]), posts[2]);
+  // draf TikTok yang bisa diposting sekarang tampil paling atas (R1)
+  assert.ok(/TikTok #9/.test(posts[0]) && /Sekarang/.test(posts[0]), 'draf TikTok di atas: ' + posts[0]);
+  assert.ok(/Rencana #17/.test(posts[1]) && /01\.05/.test(posts[1]) && /15 jam lagi/.test(posts[1]), posts[1]);
+  assert.ok(/#15 Mulai trip pertama/.test(posts[3]) && /11\.22/.test(posts[3]) && /Besok\s*·\s*25 jam lagi/.test(posts[3]), posts[3]);
   // tiket slot: hari ini 11.22 (#12 + TikTok #12) dan 19.22 (#13)
   const tickets = await page.$$eval('.ticket', (ts) => ts.map((t) => t.textContent.replace(/\s+/g, ' ')));
   assert.ok(/11\.22/.test(tickets[0]) && /Liburan tetap hemat/.test(tickets[0]) && /TikTok #12/.test(tickets[0]), tickets[0]);
@@ -240,6 +240,9 @@ async function demoTests(browser) {
   assert.strictEqual(await page.locator('.item.posted[data-no="10"] [data-act="tt-open"]').count(), 1, 'gagal -> Coba lagi');
   assert.ok(/Batas posting harian/.test(await page.locator('.item.posted[data-no="10"]').textContent()));
   assert.ok(/Tayang di TikTok/.test(await page.locator('.item.posted[data-no="11"]').textContent()));
+  assert.strictEqual(await page.locator('#postedMore').count(), 1, 'tayang lama dilipat');
+  assert.strictEqual(await page.locator('#postedMore .item.posted[data-no="9"]').count(), 1);
+  assert.strictEqual(await page.getAttribute('.item.posted[data-no="11"] .ig-link', 'href'), 'https://www.instagram.com/p/DEMO0011/');
   // coba lagi dari Sudah tayang -> entri baru di akhir antrean
   await page.click('.item.posted[data-no="10"] [data-act="tt-open"]');
   await page.waitForFunction(() => !document.querySelector('#ttCaption').disabled);

@@ -1396,9 +1396,9 @@
     });
     (state.tt.list || []).filter(function (e) { return e.status === 'draf'; }).forEach(function (e) {
       var d = new Date(e.selesai || e.diminta);
-      posts.push({ kind: 'tt', t: Infinity, html: '<li><button class="post is-tt" type="button" data-act="goto" data-tab="jadwal" data-anchor="ttDrafts">' +
+      posts.push({ kind: 'tt', t: -Infinity, html: '<li><button class="post is-tt" type="button" data-act="goto" data-tab="jadwal" data-anchor="ttDrafts">' +
         '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>TikTok #' + e.nomor + ' ' + esc(e.judul || '') + '</b><span>Posting dari draf TikTok</span></span>' +
-        '<span class="post-due"><b>Draf</b><span>' + (isNaN(d.getTime()) ? 'siap' : 'sejak ' + esc(fmtDay(d).toLowerCase())) + '</span></span></button></li>' });
+        '<span class="post-due soon"><b>Sekarang</b><span>' + (isNaN(d.getTime()) ? 'draf siap' : 'draf sejak ' + esc(fmtDay(d).toLowerCase())) + '</span></span></button></li>' });
     });
     posts.sort(function (a, b) { return a.t - b.t; });
     var h = '<section class="card decide" aria-labelledby="decideH"><div class="card-head"><h2 id="decideH">Keputusan hari ini</h2>' +
@@ -1523,7 +1523,8 @@
       h += emptyHtml('inbox', 'Belum ada yang tayang', 'Video muncul di sini setelah tayang di Instagram.');
     } else {
       h += '<div class="list">';
-      posted.forEach(function (r) {
+      posted.forEach(function (r, i) {
+        if (i === 2) h += '</div><details class="disclosure standalone" id="postedMore"><summary>' + icon('clock') + '<span>Tayang sebelumnya (' + (posted.length - 2) + ')</span>' + icon('chevronDown', 'chev') + '</summary><div class="list">';
         var v = state.posting.views[r.no];
         var stats = '';
         if (v && (v.views || v.jangkauan || v.rata)) {
@@ -1535,12 +1536,12 @@
           stats = '<div class="stats-inline"><span class="stat muted">Jumlah tonton belum dicatat</span></div>';
         }
         var when = r.diposting.date ? fmtWhen(r.diposting.date) : r.diposting.label;
-        h += '<div class="item posted no-thumb" data-no="' + r.no + '"><div class="item-main"><div class="meta">' + badge('ok', 'Tayang', 'instagram') + '<span>' + esc(when) + '</span></div>' +
-          '<h3>#' + r.no + ' ' + esc(r.judul) + '</h3>' + stats +
-          (r.diposting.url ? '<div class="item-actions"><a class="btn btn-ghost btn-sm" href="' + esc(safeUrl(r.diposting.url)) + '" target="_blank" rel="noopener">' + icon('instagram') + 'Lihat di Instagram' + icon('external', 'ico-sm') + '</a></div>' : '') +
-          '</div>' + ttLineHtml(r, { inJadwal: true }) + '</div>';
+        h += '<div class="item posted no-thumb" data-no="' + r.no + '"><div class="item-main"><div class="posted-head"><div><div class="meta">' + badge('ok', 'Tayang', 'instagram') + '<span>' + esc(when) + '</span></div>' +
+          '<h3>#' + r.no + ' ' + esc(r.judul) + '</h3></div>' +
+          (r.diposting.url ? '<a class="icon-btn ig-link" href="' + esc(safeUrl(r.diposting.url)) + '" target="_blank" rel="noopener" aria-label="Lihat #' + r.no + ' di Instagram">' + icon('instagram') + '</a>' : '') + '</div>' +
+          stats + '</div>' + ttLineHtml(r, { inJadwal: true }) + '</div>';
       });
-      h += '</div>';
+      h += '</div>' + (posted.length > 2 ? '</details>' : '');
     }
     if (state.posting.platform) {
       h += '<details class="disclosure standalone"><summary>' + icon('info') + '<span>Platform dan jam tayang</span>' + icon('chevronDown', 'chev') + '</summary><div class="plain">' + esc(MD.stripMd(state.posting.platform)) + '</div></details>';
