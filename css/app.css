@@ -494,7 +494,7 @@ textarea:disabled { opacity: .6; }
 /* ===== Toast ===== */
 .toast {
   position: fixed; left: 50%; transform: translateX(-50%); z-index: 60;
-  bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+  top: calc(env(safe-area-inset-top) + 68px);
   width: min(560px, calc(100% - 24px));
   display: flex; align-items: center; gap: 10px; padding: 10px 10px 10px 14px; border-radius: 12px;
   background: var(--surface-3); color: var(--text); border: 1px solid var(--line-strong); box-shadow: var(--shadow);
@@ -630,3 +630,12 @@ input[type="radio"], input[type="checkbox"] { width: 20px; height: 20px; accent-
 .vbottom .tt-line { border-top: 0; padding-top: 0; }
 .decide-sub { margin: -2px 0 2px; }
 .decide-more { margin: 0 0 4px 30px; }
+
+/* kartu alternatif: deskripsi singkat; detail: gambar kecil di bawah teks */
+.alt-desc { font-size: 13.5px; color: var(--text-3); line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.alt-gallery { grid-auto-columns: 58%; }
+.alt-img { aspect-ratio: 4 / 3; }
+.alt-zoom { aspect-ratio: 4 / 3; max-height: 28vh; }
+.post.is-tt .post-mark i { border-color: var(--tt); background: var(--tt-bg); }
+.plan-orig summary { font-size: 14px; }
+.plan-orig > p { color: var(--text-2); margin-bottom: 8px; }

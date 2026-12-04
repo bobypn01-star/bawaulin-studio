@@ -564,6 +564,10 @@
   function fmtDay(d) { return d ? MD.dayLabel(d, now()) : ''; }
   /* versi di tengah kalimat: "besok 11.22 WIB" */
   function fmtWhenLc(d) { return fmtWhen(d).replace(/^Hari ini/, 'hari ini').replace(/^Besok/, 'besok').replace(/^Kemarin/, 'kemarin'); }
+  function isoLabelLc(iso) {
+    var s = isoLabel(iso);
+    return s.replace(/^Hari ini/, 'hari ini').replace(/^Besok/, 'besok').replace(/^Kemarin/, 'kemarin');
+  }
   function isoLabel(iso) {
     if (!iso) return '';
     var d = new Date(iso);
@@ -578,7 +582,7 @@
     var min = Math.round((d.getTime() - now().getTime()) / 60000);
     if (min <= 0) return 'sudah lewat';
     if (min < 60) return min + ' mnt lagi';
-    if (min < 60 * 24) return Math.floor(min / 60) + ' jam lagi';
+    if (min < 60 * 48) return Math.floor(min / 60) + ' jam lagi';
     return Math.round(min / 1440) + ' hari lagi';
   }
   function isSoon(d) { var ms = d.getTime() - now().getTime(); return ms < 3 * 3600000; }
@@ -631,7 +635,7 @@
   /* Alasan gagal dari TikTok dalam bahasa pemilik */
   function ttReason(pesan) {
     var p = String(pesan || '');
-    if (/spam_risk|too_many/i.test(p)) return 'Batas posting harian TikTok tercapai. Coba lagi besok.';
+    if (/spam_risk|too_many/i.test(p)) return 'Batas posting harian TikTok tercapai saat itu.';
     if (/duration/i.test(p)) return 'Durasi video melebihi batas akun TikTok.';
     if (/token|auth|access/i.test(p)) return 'Akses ke akun TikTok kedaluwarsa. Hubungkan ulang di tab Akun.';
     var m = /:\s*(.+)$/.exec(p);
@@ -670,6 +674,14 @@
   }
 
   /* Baris TikTok ringkas untuk satu video (Jadwal, Sudah tayang, kartu acc). Satu tempat, satu bahasa (F11). */
+  /* gagal karena batas harian dan terjadi hari ini (WIB): kirim ulang baru bisa besok */
+  function ttLimitedToday(e) {
+    if (!e || e.status !== 'gagal' || !/spam_risk|too_many/i.test(e.pesan || '')) return false;
+    var d = new Date(e.selesai || e.diminta);
+    if (isNaN(d.getTime())) return false;
+    var a = MD.wib(d), n = MD.wib(now());
+    return a.y === n.y && a.m === n.m && a.d === n.d;
+  }
   function ttLineHtml(row, opts) {
     if (!state.tt.loaded) return '';
     var e = ttLatest(state.tt.list, row.no);
@@ -688,8 +700,10 @@
     } else if (e.status === 'tayang') {
       h += badge('ok', 'Tayang di TikTok' + (e.selesai ? ' · ' + isoLabel(e.selesai).replace(/ WIB$/, '') : ''), 'tiktok');
     } else if (e.status === 'gagal') {
+      var limited = ttLimitedToday(e);
       h += badge('rev', 'TikTok gagal', 'tiktok') +
-        '<button class="btn btn-tiktok btn-sm" type="button" data-act="tt-open"' + (busy ? ' disabled' : '') + '>' + icon('refresh') + 'Coba lagi</button>' +
+        (limited ? '<button class="btn btn-tiktok btn-sm" type="button" disabled>' + icon('clock') + 'Coba lagi besok</button>'
+          : '<button class="btn btn-tiktok btn-sm" type="button" data-act="tt-open"' + (busy ? ' disabled' : '') + '>' + icon('refresh') + 'Coba lagi</button>') +
         '<span class="tt-line-text">' + esc(ttReason(e.pesan)) + '</span>';
     }
     return h + '</div>';
@@ -701,7 +715,7 @@
       '<div class="tt-box-head">' + icon('tiktok') + '<span>' + esc(e.judul || ('Video #' + no)) + ' <span class="muted">#' + no + '</span></span></div>' +
       '<ol class="tt-steps"><li>Salin caption.</li><li>Buka aplikasi TikTok' + (c && c.username ? ' (@' + esc(c.username) + ')' : '') + ' → Profil → Draf / kotak masuk.</li>' +
       '<li>Tempel caption, pilih <b>Semua orang</b>, lalu Posting.</li></ol>' +
-      (e.selesai || e.diminta ? '<span class="muted small">Masuk draf ' + esc(isoLabel(e.selesai || e.diminta)) + '</span>' : '') +
+      (e.selesai || e.diminta ? '<span class="muted small">Masuk draf ' + esc(isoLabelLc(e.selesai || e.diminta)) + '</span>' : '') +
       '<div class="tt-draf-actions">' +
       '<button class="btn btn-ghost btn-sm" type="button" data-act="tt-copy" data-tt="' + no + '">' + icon('copy') + 'Salin caption</button>' +
       '<a class="btn btn-tiktok btn-sm" data-tt-app href="' + esc(tiktokAppUrl()) + '" target="_blank" rel="noopener">' + icon('tiktok') + 'Buka aplikasi TikTok</a>' +
@@ -993,7 +1007,7 @@
   }
   function sessionLabel(sesi) {
     var d = parseSesi(sesi);
-    return d ? 'Sesi ' + fmtWhen(d) : (sesi ? 'Sesi ' + sesi : 'Sesi berikutnya');
+    return d ? 'Sesi ' + fmtWhenLc(d) : (sesi ? 'Sesi ' + sesi : 'Sesi berikutnya');
   }
   function planRows() {
     return (state.plan.list || []).filter(function (e) { return /^(usulan|disetujui|ditolak)$/.test(e.status || 'usulan'); })
@@ -1037,26 +1051,56 @@
     return '<span class="plan-due' + (soon ? ' soon' : '') + '">' + icon('clock') + 'Nilai sebelum ' + esc(fmtWhenLc(d)) + ' · ' + esc(leftLabel(d)) + '</span>';
   }
 
+  /* isi konsep (rencana asli atau alternatif terpilih) dalam satu bentuk */
+  function conceptBodyHtml(o, key, rows) {
+    var h = '';
+    if (o.konsep) {
+      h += '<p class="plan-concept clamp" id="pc-' + key + '">' + esc(o.konsep) + '</p>' +
+        (o.konsep.length > 140 ? '<button type="button" class="more-btn" data-act="plan-more" aria-expanded="false" aria-controls="pc-' + key + '">Baca selengkapnya' + icon('chevronDown', 'ico-sm') + '</button>' : '');
+    }
+    h += styleBadges(o);
+    if (rows.length || o.alasan_gaya) {
+      h += '<details class="disclosure"><summary>' + icon('film') + '<span>Alur adegan' + (rows.length ? ' (' + rows.length + ')' : '') + '</span>' + icon('chevronDown', 'chev') + '</summary>' +
+        (rows.length ? scenesHtml(rows) : '') + (o.alasan_gaya ? '<p class="small muted plan-why">Kenapa gaya ini: ' + esc(o.alasan_gaya) + '</p>' : '') + '</details>';
+    }
+    return h;
+  }
+  function planThumbHtml(prevRel, label) {
+    var prev = prevRel ? MD.resolveRepoPath('produksi', prevRel) : '';
+    return prev ? '<button class="plan-thumb" type="button" data-act="zoom" data-label="' + esc(label) + '" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar ' + esc(label) + '"><span class="ph skel-bg" aria-hidden="true"></span></button>'
+      : '<div class="plan-thumb">' + icon('film') + '</div>';
+  }
+
   function planCardHtml(e) {
     var no = Number(e.nomor), st = e.status || 'usulan', busy = state.busy['plan' + no];
-    var prev = e.preview ? MD.resolveRepoPath('produksi', e.preview) : '';
     var alts = planAlts(e);
-    var h = '<article class="plan' + (st === 'usulan' ? ' is-due' : '') + '" data-plan="' + no + '"><div class="plan-top">';
-    h += prev ? '<button class="plan-thumb" type="button" data-act="zoom" data-label="Gambar rencana #' + no + '" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar gambar rencana #' + no + '"><span class="ph skel-bg" aria-hidden="true"></span></button>'
-      : '<div class="plan-thumb">' + icon('film') + '</div>';
+    var alt = st === 'ditolak' && e.pilihan_pemilik === 'ganti_konsep' ? findAlt(e, e.alternatif_dipilih) : null;
+    var ideaOut = st === 'ditolak' && e.pilihan_pemilik === 'ganti_ide';
+    var konsepOwn = st === 'ditolak' && e.pilihan_pemilik === 'ganti_konsep' && !alt; // "tidak ada yang cocok" + catatan
+    // yang akan diproduksi: alternatif terpilih, atau rencana asli
+    var shown = alt || e;
     var b = st === 'disetujui' ? badge('ok', 'Disetujui') : st === 'ditolak' ? badge('orange', PLAN_CHOICE[e.pilihan_pemilik] || 'Diganti', 'shuffle') : badge('wait', 'Perlu dinilai');
-    h += '<div class="plan-main"><div class="meta">' + b + '<span>#' + no + '</span></div><h3>' + esc(e.judul || ('Rencana #' + no)) + '</h3>' +
+    var h = '<article class="plan' + (st === 'usulan' ? ' is-due' : '') + '" data-plan="' + no + '"><div class="plan-top">';
+    h += planThumbHtml(shown.preview, alt ? altName(e, alt.id) + ': ' + (alt.judul || '') : 'Gambar rencana #' + no);
+    h += '<div class="plan-main"><div class="meta">' + b + '<span>#' + no + (alt ? ' · ' + esc(altName(e, alt.id)) : '') + '</span></div>' +
+      '<h3>' + esc(ideaOut ? 'Ide lain dari daftar' : (shown.judul || e.judul || ('Rencana #' + no))) + '</h3>' +
       (st === 'usulan' ? planDueHtml(e) : '<span class="plan-due">' + icon('clapper') + esc(sessionLabel(e.sesi)) + '</span>') + '</div></div>';
-    if (e.topik) h += '<p class="plan-topic"><b>Ide:</b> ' + esc(e.topik) + '</p>';
-    if (e.konsep) {
-      h += '<p class="plan-concept clamp" id="pc-' + no + '">' + esc(e.konsep) + '</p>' +
-        (e.konsep.length > 140 ? '<button type="button" class="more-btn" data-act="plan-more" aria-expanded="false" aria-controls="pc-' + no + '">Baca selengkapnya' + icon('chevronDown', 'ico-sm') + '</button>' : '');
+    if (ideaOut) {
+      h += '<div class="note note-info"><span class="note-label">Ide diganti</span>Sesi produksi akan mengambil ide lain dari daftar ide.' +
+        (e.catatan_pemilik ? '<div class="mt8"><b>Catatanmu:</b> ' + esc(e.catatan_pemilik) + '</div>' : '') + '</div>';
+    } else {
+      if (e.topik) h += '<p class="plan-topic"><b>Ide:</b> ' + esc(e.topik) + '</p>';
+      if (konsepOwn) {
+        h += '<div class="note note-info"><span class="note-label">Konsep dari catatanmu</span>' + esc(e.catatan_pemilik || '') + '</div>';
+      } else {
+        h += conceptBodyHtml(shown, alt ? no + '-' + alt.id : no, Array.isArray(alt ? alt.uji_ringkas : e.uji_baris) ? (alt ? alt.uji_ringkas : e.uji_baris) : []);
+        if (alt && e.catatan_pemilik) h += '<div class="note note-info"><span class="note-label">Catatanmu</span>' + esc(e.catatan_pemilik) + '</div>';
+      }
     }
-    h += styleBadges(e);
-    var rows = Array.isArray(e.uji_baris) ? e.uji_baris : [];
-    if (rows.length || e.alasan_gaya) {
-      h += '<details class="disclosure"><summary>' + icon('film') + '<span>Alur adegan' + (rows.length ? ' (' + rows.length + ')' : '') + '</span>' + icon('chevronDown', 'chev') + '</summary>' +
-        (rows.length ? scenesHtml(rows) : '') + (e.alasan_gaya ? '<p class="small muted plan-why">Kenapa gaya ini: ' + esc(e.alasan_gaya) + '</p>' : '') + '</details>';
+    if (alt || ideaOut || konsepOwn) {
+      // rencana asli dilipat agar tidak tertukar dengan yang akan dibuat
+      h += '<details class="disclosure plan-orig"><summary>' + icon('list') + '<span>' + (ideaOut ? 'Rencana awal' : 'Konsep awal') + ': ' + esc(e.judul || '') + '</span>' + icon('chevronDown', 'chev') + '</summary>' +
+        (e.konsep ? '<p class="small">' + esc(e.konsep) + '</p>' : '') + styleBadges(e) + '</details>';
     }
     if (st === 'usulan') {
       h += '<div class="plan-actions">' +
@@ -1064,14 +1108,8 @@
         '<button class="btn btn-ghost" type="button" data-act="plan-alt"' + (busy ? ' disabled' : '') + '>' + icon('images') + (alts.length ? alts.length + ' konsep lain' : 'Ganti konsep') + '</button>' +
         '<button class="btn btn-rev" type="button" data-act="plan-idea"' + (busy ? ' disabled' : '') + '>' + icon('shuffle') + 'Ganti ide</button></div>';
     } else {
-      if (st === 'ditolak') {
-        var alt = findAlt(e, e.alternatif_dipilih);
-        h += '<div class="note note-info">' +
-          (alt ? '<span class="note-label">Konsep pengganti · ' + esc(altName(e, alt.id)) + '</span><b>' + esc(alt.judul || alt.id) + '</b>' : '<span class="note-label">' + esc(PLAN_CHOICE[e.pilihan_pemilik] || 'Diganti') + '</span>') +
-          (e.catatan_pemilik ? '<div>' + esc(e.catatan_pemilik) + '</div>' : '') + '</div>';
-      }
-      h += '<div class="plan-judged">' + (st === 'disetujui' ? 'Kamu setujui' : 'Kamu ganti') + (e.dinilai ? ' ' + esc(isoLabel(e.dinilai)) : '') + '. Bisa diubah sampai sesi dimulai.</div>' +
-        '<div class="item-actions">' + (st === 'ditolak' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="' + (e.pilihan_pemilik === 'ganti_ide' ? 'plan-idea' : 'plan-alt') + '"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Ubah pilihan</button>' : '') +
+      h += '<div class="plan-judged">' + (st === 'disetujui' ? 'Kamu setujui' : 'Kamu ganti') + (e.dinilai ? ' ' + esc(isoLabelLc(e.dinilai)) : '') + '. Bisa diubah sampai sesi dimulai.</div>' +
+        '<div class="item-actions">' + (st === 'ditolak' ? '<button class="btn btn-ghost btn-sm" type="button" data-act="' + (ideaOut ? 'plan-idea' : 'plan-alt') + '"' + (busy ? ' disabled' : '') + '>' + icon('pencil') + 'Ubah pilihan</button>' : '') +
         '<button class="btn btn-quiet btn-sm" type="button" data-act="plan-undo"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : icon('undo') + 'Batalkan penilaian') + '</button></div>';
     }
     return h + '</article>';
@@ -1142,18 +1180,19 @@
     var prev = a.preview ? MD.resolveRepoPath('produksi', a.preview) : '';
     return '<label class="alt-card" data-alt="' + esc(a.id) + '"><input type="radio" name="alt" value="' + esc(a.id) + '" aria-label="Pilihan ' + (i + 1) + ': ' + esc(a.judul || a.id) + '">' +
       (prev ? '<span class="alt-img" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '"><span class="ph skel-bg" aria-hidden="true"></span></span>' : '<span class="alt-img">' + icon('film') + '</span>') +
-      '<span class="alt-body"><span class="alt-id">Pilihan ' + (i + 1) + '</span><b>' + esc(a.judul || a.id) + '</b></span>' +
+      '<span class="alt-body"><span class="alt-id">Pilihan ' + (i + 1) + '</span><b>' + esc(a.judul || a.id) + '</b>' +
+      (a.konsep ? '<span class="alt-desc">' + esc(a.konsep) + '</span>' : '') + '</span>' +
       '<span class="alt-check" aria-hidden="true">' + icon('check') + '</span></label>';
   }
   function altDetailHtml(e, a) {
     if (!a) return '';
     var rows = Array.isArray(a.uji_ringkas) ? a.uji_ringkas : [];
     var prev = a.preview ? MD.resolveRepoPath('produksi', a.preview) : '';
-    return (prev ? '<button type="button" class="alt-zoom" data-act="zoom" data-label="' + esc(altName(e, a.id) + ': ' + (a.judul || '')) + '" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar gambar ' + esc(altName(e, a.id)) + '"><span class="ph skel-bg" aria-hidden="true"></span><span class="alt-zoom-hint">' + icon('zoom', 'ico-sm') + 'Perbesar</span></button>' : '') +
-      '<div class="alt-detail-head"><span class="alt-id">' + esc(altName(e, a.id)) + '</span><b>' + esc(a.judul || '') + '</b></div>' +
+    return '<div class="alt-detail-head"><span class="alt-id">' + esc(altName(e, a.id)) + '</span><b>' + esc(a.judul || '') + '</b></div>' +
       (a.konsep ? '<p>' + esc(a.konsep) + '</p>' : '') + styleBadges(a) +
       (rows.length ? scenesHtml(rows) : '') +
-      (a.alasan_gaya ? '<p class="small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</p>' : '');
+      (a.alasan_gaya ? '<p class="small muted">Kenapa gaya ini: ' + esc(a.alasan_gaya) + '</p>' : '') +
+      (prev ? '<button type="button" class="alt-zoom" data-act="zoom" data-label="' + esc(altName(e, a.id) + ': ' + (a.judul || '')) + '" data-poster="' + esc(prev) + '" data-ref="' + CFG.mainRef + '" aria-label="Perbesar gambar ' + esc(altName(e, a.id)) + '"><span class="ph skel-bg" aria-hidden="true"></span><span class="alt-zoom-hint">' + icon('zoom', 'ico-sm') + 'Perbesar</span></button>' : '');
   }
 
   function sheetShell(id, title, ic, body, submitHtml, attrs) {
@@ -1311,6 +1350,10 @@
     });
   }
   function revisionRows() { return rowsBy(function (r) { return r.acc === 'rev' && !r.posted; }); }
+  function doneNote(s) {
+    var x = String(s || '').replace(/^\s*revisi selesai\s*[:\-–]?\s*/i, '');
+    return x ? x.charAt(0).toUpperCase() + x.slice(1) : 'Revisi sudah dikerjakan.';
+  }
   function revisionDoneRows() { return rowsBy(function (r) { return /revisi selesai/i.test(r.catatan); }); }
   function titleFor(no) {
     var r = findRow(no);
@@ -1350,6 +1393,12 @@
       posts.push({ kind: 'plan', t: d ? d.getTime() : Infinity, html: '<li><button class="post is-plan" type="button" data-act="goto" data-tab="produksi">' +
         '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>Rencana #' + e.nomor + ' ' + esc(e.judul || '') + '</b><span>Nilai rencana</span></span>' +
         (d ? '<span class="post-due' + (isSoon(d) ? ' soon' : '') + '"><b>' + MD.timeLabel(d) + '</b><span>' + esc(fmtDay(d)) + ' · ' + esc(leftLabel(d)) + '</span></span>' : '<span></span>') + '</button></li>' });
+    });
+    (state.tt.list || []).filter(function (e) { return e.status === 'draf'; }).forEach(function (e) {
+      var d = new Date(e.selesai || e.diminta);
+      posts.push({ kind: 'tt', t: Infinity, html: '<li><button class="post is-tt" type="button" data-act="goto" data-tab="jadwal" data-anchor="ttDrafts">' +
+        '<span class="post-mark" aria-hidden="true"><i></i></span><span class="post-main"><b>TikTok #' + e.nomor + ' ' + esc(e.judul || '') + '</b><span>Posting dari draf TikTok</span></span>' +
+        '<span class="post-due"><b>Draf</b><span>' + (isNaN(d.getTime()) ? 'siap' : 'sejak ' + esc(fmtDay(d).toLowerCase())) + '</span></span></button></li>' });
     });
     posts.sort(function (a, b) { return a.t - b.t; });
     var h = '<section class="card decide" aria-labelledby="decideH"><div class="card-head"><h2 id="decideH">Keputusan hari ini</h2>' +
@@ -1479,11 +1528,11 @@
         var stats = '';
         if (v && (v.views || v.jangkauan || v.rata)) {
           stats = '<div class="stats-inline">' +
-            (v.views ? '<span class="stat">' + icon('eye') + '<b>' + esc(v.views) + '</b> views 7 hari</span>' : '') +
+            (v.views ? '<span class="stat">' + icon('eye') + '<b>' + esc(v.views) + '</b> ditonton (7 hari)</span>' : '') +
             (v.jangkauan ? '<span class="stat">' + icon('users') + '<b>' + esc(v.jangkauan) + '</b> jangkauan</span>' : '') +
             (v.rata ? '<span class="stat">' + icon('timer') + '<b>' + esc(v.rata) + '</b> rata-rata</span>' : '') + '</div>';
         } else if (v) {
-          stats = '<div class="stats-inline"><span class="stat muted">Views belum dicatat</span></div>';
+          stats = '<div class="stats-inline"><span class="stat muted">Jumlah tonton belum dicatat</span></div>';
         }
         var when = r.diposting.date ? fmtWhen(r.diposting.date) : r.diposting.label;
         h += '<div class="item posted no-thumb" data-no="' + r.no + '"><div class="item-main"><div class="meta">' + badge('ok', 'Tayang', 'instagram') + '<span>' + esc(when) + '</span></div>' +
@@ -1513,14 +1562,20 @@
       h += '<p class="section-sub">' + esc(state.tt.creatorError) + '</p>';
     }
     drafts.forEach(function (e) { h += ttDraftBoxHtml(e); });
-    if (pending.length) {
+    var inIg = {};
+    scheduledRows().forEach(function (r) { inIg[r.no] = true; });
+    var pendingHere = pending.filter(function (e) { return !inIg[Number(e.nomor)]; });
+    if (pending.length > pendingHere.length) {
+      h += '<p class="section-sub">' + (pending.length - pendingHere.length) + ' permintaan TikTok lain tampil di Antrean Instagram di atas.</p>';
+    }
+    if (pendingHere.length) {
       h += '<div class="list">';
-      pending.forEach(function (e) {
+      pendingHere.forEach(function (e) {
         var no = Number(e.nomor), busy = state.busy['tt' + no], d = ttSlotFor(e);
         var priv = !ttDraftMode() && e.privacy_level ? privacyLabel(e.privacy_level) : '';
         h += '<div class="item tt-item no-thumb" data-no="' + no + '"><div class="item-main">' + (d ? slotStamp(d, ttDraftMode() ? 'masuk draf' : 'diposting') : '') +
           '<h3>#' + no + ' ' + esc(e.judul || '') + '</h3>' +
-          '<div class="meta"><span>Diminta ' + esc(isoLabel(e.diminta)) + (priv ? ' · ' + esc(priv) : '') + '</span></div>' +
+          '<div class="meta"><span>Diminta ' + esc(isoLabelLc(e.diminta)) + (priv ? ' · ' + esc(priv) : '') + '</span></div>' +
           '<div class="item-actions"><button class="btn btn-quiet btn-sm" type="button" data-act="tt-cancel"' + (busy ? ' disabled' : '') + '>' + (busy ? 'Menyimpan…' : 'Batalkan TikTok') + '</button></div></div></div>';
       });
       h += '</div>';
@@ -1566,7 +1621,7 @@
       done.forEach(function (r) {
         var st = r.posted ? badge('ok', 'Tayang', 'instagram') : r.acc === 'ok' ? badge('ok', 'Acc') : r.acc === 'rev' ? badge('rev', 'Revisi lagi') : badge('wait', 'Menunggu acc');
         h += '<div class="item no-thumb"><div class="item-main"><div class="meta">' + st + '<span>#' + r.no + '</span></div><h3>' + esc(r.judul) + '</h3>' +
-          '<div class="note note-ok">' + esc(r.catatan) + '</div></div></div>';
+          '<div class="note note-ok"><span class="note-label">Yang diperbaiki</span>' + esc(doneNote(r.catatan)) + '</div></div></div>';
       });
       h += '</div>';
     }
@@ -1588,10 +1643,11 @@
     } else {
       h += '<p class="small muted">' + esc(state.tt.creatorError || (state.src ? 'Data akun TikTok belum tersedia.' : 'Simpan kunci GitHub dulu untuk melihat akun yang terhubung.')) + '</p>';
     }
+    if (!state.src) return h + '</section>';
     h += '<a class="btn btn-tiktok btn-block mt12" id="ttConnect" href="' + COMPOSIO_TIKTOK_URL + '" target="_blank" rel="noopener">' + icon('tiktok') + (on ? 'Ganti akun TikTok' : 'Hubungkan akun TikTok') + icon('external', 'ico-sm') + '</a>' +
       '<details class="disclosure mt12"><summary>' + icon('info') + '<span>Cara menghubungkan & detail teknis</span>' + icon('chevronDown', 'chev') + '</summary>' +
       '<ol class="steps"><li>Tombol di atas membuka halaman penghubung (layanan Composio).</li><li>Tekan <b>Connect New</b>, masuk ke TikTok, lalu setujui izinnya.</li><li>Data akun di sini diperbarui pada jadwal posting berikutnya.</li></ol>' +
-      '<p class="small muted">Izin yang diminta: info profil dasar, unggah & posting video.' + (c && c.diperbarui ? ' Data akun terakhir diperbarui ' + esc(isoLabel(c.diperbarui)) + '.' : '') + '</p></details></section>';
+      '<p class="small muted">Izin yang diminta: info profil dasar, unggah & posting video.' + (c && c.diperbarui ? ' Data akun terakhir diperbarui ' + esc(isoLabelLc(c.diperbarui)) + '.' : '') + '</p></details></section>';
     return h;
   }
 
